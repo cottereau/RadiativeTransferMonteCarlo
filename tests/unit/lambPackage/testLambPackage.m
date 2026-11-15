@@ -1,6 +1,6 @@
-function tests = testLamb
-%TESTLAMB  Regression and physics tests for the +lamb package.
-%   results = runtests('testLamb')      (from tests/lambfk)
+function tests = testLambPackage
+%TESTLAMBPACKAGE  Regression and physics tests for the +lamb package.
+%   results = runtests('testLambPackage')      (from tests/lambfk)
 %   Reference numbers: LambFK_Formulation.tex, Sec. 7 (independent Python evaluation).
 %
 %   References:
@@ -11,7 +11,7 @@ tests = functiontests(localfunctions);
 end
 
 function setupOnce(tc)
-addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..'));  AddRTMCLib(fullfile(fileparts(mfilename('fullpath')), '..', '..'), false);
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', '..'));  AddRTMCLib(fullfile(fileparts(mfilename('fullpath')), '..', '..', '..'), false);
 tc.TestData.s = lamb.Medium(1, sqrt(3), 1);                  % Poisson solid
 tc.TestData.M = [1 .4 -.7; .4 -.3 .5; -.7 .5 .6];            % general moment tensor
 tc.TestData.F = [0.3; -0.5; 0.8];                            % oblique force

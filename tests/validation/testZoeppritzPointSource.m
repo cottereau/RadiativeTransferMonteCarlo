@@ -1,4 +1,4 @@
-%TEST_ZOEPPRITZ_POINT_SOURCE  Full-waveform point-source energy vs plane-wave Zoeppritz.
+%TESTZOEPPRITZPOINTSOURCE  Full-waveform point-source energy vs plane-wave Zoeppritz.
 %
 %   A deep explosion (H = 100 wavelengths below a welded solid-solid interface) sends a P
 %   wavefront that is locally plane at the interface. For incidence angle theta, one receiver

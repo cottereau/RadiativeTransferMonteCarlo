@@ -2,7 +2,7 @@
 %   - Miller, G.F. & Pursey, H. (1955), On the partition of energy between elastic waves in
 %     a semi-infinite solid, Proc. R. Soc. Lond. A 233, 55-69. doi:10.1098/rspa.1955.0245
 
-%TEST_RAYLEIGH_ENERGY_LIMIT  Solid-fluid interface -> free surface: energy partition check.
+%TESTRAYLEIGHENERGYLIMIT  Solid-fluid interface -> free surface: energy partition check.
 %
 %   Poisson solid (lambda = mu, alpha = sqrt(3) beta) under a vanishing fluid
 %   (rho_f = alpha_f = 1e-6), vertical point force at the interface (h = 0).
@@ -17,7 +17,7 @@
 %   For comparison, the same limit is also run with a FAST fluid (alpha_f = 1.5 > c_R),
 %   where the trapped pole is a true (real) Scholte pole that tends to the Rayleigh pole.
 
-addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..'));  AddRTMCLib(fullfile(fileparts(mfilename('fullpath')), '..', '..'), false);
+addpath(fullfile(fileparts(mfilename('fullpath')), '..', '..', '..'));  AddRTMCLib(fullfile(fileparts(mfilename('fullpath')), '..', '..', '..'), false);
 
 % --- 1. media ------------------------------------------------------------------------
 beta = 1;  rho = 1;
