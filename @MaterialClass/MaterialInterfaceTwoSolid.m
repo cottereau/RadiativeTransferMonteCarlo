@@ -2,8 +2,7 @@ function o = MaterialInterfaceTwoSolid(matA, matB, zoepAB, P, n, ind)
 %MATERIALINTERFACETWOSOLID  Reflect/transmit particles at a solid-solid weld.
 %
 %   o = MaterialInterfaceTwoSolid(matA, matB, zoepAB, P, n, ind)
-%   mirrors MaterialInterface (which assumes a solid-air free surface, pure
-%   reflection) but for a welded interface between two genuine solids: for
+%   is the decision at a welded interface between two genuine solids: for
 %   each incident P/SV/SH particle it Monte-Carlo selects one of four
 %   outcomes -- reflected same mode, reflected converted mode, transmitted
 %   same mode, transmitted converted mode -- weighted by ZoeppritzSolid's
@@ -31,7 +30,7 @@ function o = MaterialInterfaceTwoSolid(matA, matB, zoepAB, P, n, ind)
 %   (same/converted x reflect/transmit) plus the reflection/transmission
 %   angle (degrees, from the interface normal) for each -- everything the
 %   caller needs to update P.dir/P.perp/P.matIdx, exactly as
-%   propagateParticleSmallDt.m already does with MaterialInterface's output
+%   propagateParticleMultiMaterial does with ordinaryBoundaryDecision's output
 %   for the free-surface case. This function makes the decision; it does
 %   not touch P itself.
 %

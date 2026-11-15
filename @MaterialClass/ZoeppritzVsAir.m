@@ -24,7 +24,7 @@ function [out, angles] = ZoeppritzVsAir(mat)
     % At normal incidence that equals the elementary acoustic
     % transmission coefficient 4*Z1*Z2/(Z1+Z2)^2 with Z1 = rho*vp and
     % Z2 = 1*343.  Measured for vp = 2500, vs = vp/sqrt(3),
-    % rho = 2000 (Examples/BoundaryReflectionEnergyTests.m):
+    % rho = 2000 (tests/validation/testBoundaryReflectionEnergy.m):
     %
     %   theta    1-(E_Rpp+E_Rpsv)   E_Tpp        ratio
     %     0 deg    2.7436e-04       2.7436e-04   1.0000

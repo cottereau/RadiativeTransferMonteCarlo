@@ -214,8 +214,10 @@ classdef MaterialClass < handle
             obj.SpectralLaw = validatestring(newvalue,obj.SpectralLaw_def); %#ok<MCSUP>
         end
         function set.Frequency(obj,newvalue)
-            % sigma depends on frequency; prepareSigma only recomputes it when empty
-            if ~isequal(obj.Frequency, newvalue)
+            % a model-derived sigma depends on frequency; prepareSigma only
+            % recomputes it when empty. A user-given sigma (e.g. preset) is kept.
+            fromModel = ~isempty(obj.SpectralLaw) || ~isempty(obj.singleCrystal); %#ok<MCSUP>
+            if fromModel && ~isequal(obj.Frequency, newvalue)
                 obj.sigma = cell.empty; %#ok<MCSUP>
             end
             obj.Frequency = newvalue;
@@ -785,8 +787,7 @@ classdef MaterialClass < handle
                 obj.Phi = @(z) 1./(2*pi).*(1+z/a).*exp(-z/a);
             elseif obj.d == 2
                 obj.R = @(z) 1./(1+z.^2).^2;
-                obj.Phi = @(z) z.*besselk(1,z)./(4*pi);
-                % use the limit Phi(0)=1/(4*pi) if needed
+                obj.Phi = @(z) (z.*besselk(1,z+(z==0)).*(z~=0) + (z==0))./(4*pi);  % limit Phi(0)=1/(4*pi)
             elseif obj.d == 3
                 a = (3*pi/4)^(1/3);
                 obj.R = @(z) 1./(1+(a*z).^2).^2;
@@ -856,11 +857,22 @@ classdef MaterialClass < handle
             obj.CorrelationLength = lc;
             obj.SpectralLaw = 'Triangular';
 
+            % Lc follows CalcLc (2D: Lc^2 = 2 int r R dr, 3D: Lc^3 = 3 int r^2 R dr),
+            % not Khazaie's Lc = 2 int R dr; the cutoff K follows from R(0) = 1.
             if obj.d == 3
-                obj.R = @(z)(12*(2-2*cos(2*pi*z)-(2*pi*z).*sin(2*pi*z)))./(2*pi*z).^4;
-                obj.Phi = @(z) (3/8/pi^4)*(1-z/2/pi).*obj.heaviside(2*pi-z);
+                K = (18*pi)^(1/3);                      % Phi(0) = 1/(6 pi^2)
+                obj.R = @(z) 12*(2-2*cos(K*z)-(K*z).*sin(K*z))./((K*z).^4 + (z == 0)) + (z == 0);
+                obj.Phi = @(z) 1/(6*pi^2)*(1-z/K).*obj.heaviside(K-z);
+            elseif obj.d == 2
+                % R(r) by Hankel quadrature (closed form needs Struve functions).
+                K  = 2*sqrt(3);
+                obj.Phi = @(z) 1/(4*pi)*(1-z/K).*obj.heaviside(K-z);
+                k  = linspace(0, K, 2001).';
+                zz = linspace(0, 40, 4001);
+                Rz = trapz(k, 0.5*(1-k/K).*k.*besselj(0, k*zz));
+                obj.R = @(z) interp1(zz, Rz, z, 'pchip', 0);
             else
-                error('dimensions other than 3 are not coded yet!');
+                error('Triangular spectral model is implemented only for d = 2 and 3.');
             end
 
             out = obj.Phi;
@@ -888,12 +900,19 @@ classdef MaterialClass < handle
             obj.CorrelationLength = lc;
             obj.SpectralLaw = 'low_pass';
 
+            % Lc follows CalcLc (2D: Lc^2 = 2 int r R dr, 3D: Lc^3 = 3 int r^2 R dr),
+            % not Khazaie's Lc = 2 int R dr; the cutoff a follows from R(0) = 1.
             if obj.d == 3
-                a = 3*pi/2;
-                obj.R = @(z) (3*(sin(a*z)-a*z.*cos(a*z)))./(a*z).^3;
-                obj.Phi = @(z) (2/9/pi^4)*obj.heaviside(a-z);
+                a = (9*pi/2)^(1/3);                     % Phi(0) = 1/(6 pi^2)
+                obj.R = @(z) 3*(sin(a*z)-a*z.*cos(a*z))./((a*z).^3 + (z == 0)) + (z == 0);
+                obj.Phi = @(z) 1/(6*pi^2)*obj.heaviside(a-z);
+            elseif obj.d == 2
+                % R is the 2-D jinc.
+                a = 2;
+                obj.R = @(z) 2*besselj(1, a*z)./(a*z + (z == 0)) + (z == 0);
+                obj.Phi = @(z) 1/(4*pi)*obj.heaviside(a-z);
             else
-                error('LowPass spectral model is currently implemented only for d = 3.');
+                error('LowPass spectral model is implemented only for d = 2 and 3.');
             end
 
             out = obj.Phi;
@@ -1229,6 +1248,14 @@ classdef MaterialClass < handle
                     obj.CorrelationLength = Lc;
                     obj.Phi = @(x) MaterialClass.phiPercusYevick(x, Lc, a, R0, R1, k1, rhat);
                     obj.k = linspace(0, 20, 4096);
+                    % R(z) = 4 pi int x^2 j0(x z) Phi(x) dx, normalised to R(0) = 1
+                    % (Phi ~ x^-4: the tail beyond x = 200 is ~0.5 % of R(0)).
+                    x  = linspace(0, 200, 20001).';
+                    z  = [0 logspace(-3, log10(30), 400)];
+                    xz = x*z;  j0 = sin(xz)./xz;  j0(xz == 0) = 1;
+                    Rz = trapz(x, x.^2.*obj.Phi(x).*j0);
+                    obj.r = z;
+                    obj.R = @(s) interp1(z, Rz/Rz(1), s, 'pchip', 0);
                     out = obj.Phi;
 
             end
@@ -1306,15 +1333,15 @@ classdef MaterialClass < handle
                 % 2D image — set L so that min(L) = min physical dimension,
                 % not a single voxel (which would limit max_r to half a pixel)
                 L         = [nx*dx, ny*dy, min(nx*dx, ny*dy)];
-                resolucao = min([dx dy]);
+                voxelSize = min([dx dy]);
             else
                 L         = [nx*dx, ny*dy, nz*dz];
-                resolucao = min([dx dy dz]);
+                voxelSize = min([dx dy dz]);
             end
 
             % --- S2 via FFT (CalcS2Correlation) ---
             [r_axis, S2_radial, ~, phi_vol, ~] = ...
-                MaterialClass.CalcS2Correlation(I, resolucao, L);
+                MaterialClass.CalcS2Correlation(I, voxelSize, L);
 
             % --- normalised autocorrelation R(r) = [S2(r)-phi^2]/[phi*(1-phi)] ---
             denom = phi_vol * (1 - phi_vol);
@@ -1744,194 +1771,6 @@ classdef MaterialClass < handle
                 set(gca,'FontSize',14)
             end
         end
-        %% TRANSMISSION REFLECTION
-        function o = MaterialInterface(obj, P, n, ind)
-            % MaterialInterface
-            % Compute reflection (and optionally transmission) of particles
-            % at an interface. This implementation assumes a solid–air
-            % interface, thus pure reflection and no transmission.
-            %
-            % P   - structure of particles (fields: p, dir, perp, ...)
-            % n   - interface normal (1x3)
-            % ind - particles outside the domain (those that hit the boundary)
-
-            if isempty(obj.rho)
-                error(['Please define the density in MaterialClass before ' ...
-                    'calling MaterialInterface.']);
-            end
-
-            % Split P vs S particles at the boundary
-            pIdx =  P.p  & ind;   % incident P-waves
-            sIdx = ~P.p  & ind;   % incident S-waves
-
-            % --- P-WAVES PROCESSING ---
-            partP_dir  = P.dir(pIdx,:);
-            nP = size(partP_dir,1);
-
-            if nP > 0
-                nRepP = repmat(n, nP, 1);
-                dotPn = dot(partP_dir, nRepP, 2);
-                absDotPn = abs(dotPn);
-                absDotPn(absDotPn > 1) = 1;
-                incAngP = acosd(absDotPn);
-            else
-                incAngP = [];
-            end
-
-            % --- S-WAVES PROCESSING (SV/SH SPLIT) ---
-            partS_dir  = P.dir(sIdx,:);
-            partS_perp = P.perp(sIdx,:);
-            nS = size(partS_dir,1);
-
-            if nS > 0
-                nRepS = repmat(n, nS, 1);
-                % SH direction: orthogonal to plane of incidence {k, n}
-                eSH = cross(partS_dir, nRepS, 2);
-                norm_eSH = vecnorm(eSH, 2, 2);
-                % Handle near-normal incidence (k || n)
-                nearNormal = norm_eSH < eps;
-
-                if any(nearNormal)
-                    % Select the coordinate axis least aligned with the normal.
-                    nUnit = n(:).';
-                    [~,referenceIndex] = min(abs(nUnit));
-                    referenceAxis = zeros(size(nUnit));
-                    referenceAxis(referenceIndex) = 1;
-                    t = repmat(referenceAxis,sum(nearNormal),1);
-                    t = t - (t * nUnit.') * nUnit;
-                    eSH(nearNormal,:)    = t;
-                    norm_eSH(nearNormal) = vecnorm(t, 2, 2);
-                end
-
-                eSH = eSH ./ norm_eSH;
-
-                % SV direction: in plane {k,n}, orthogonal to k
-                eSV = cross(eSH, partS_dir, 2);
-                eSV = eSV ./ vecnorm(eSV, 2, 2);
-
-                % Project polarization onto SV/SH basis
-                aSV = dot(partS_perp, eSV, 2);
-                aSH = dot(partS_perp, eSH, 2);
-
-                % Energy fractions
-                E_SV = aSV.^2;
-                E_SH = aSH.^2;
-                E_tot = E_SV + E_SH + eps;
-
-                % Probability of being SV
-                probSV = E_SV ./ E_tot;
-
-                % Monte Carlo decision: SV or SH?
-                isSV = rand(size(probSV)) < probSV;
-
-                % Calculate Incidence Angle for S
-                dotSn   = dot(partS_dir, nRepS, 2);
-                absDotSn = abs(dotSn);
-                absDotSn(absDotSn > 1) = 1; % Clamp
-
-                incAngS = acosd(absDotSn);
-
-                incAngSV = incAngS(isSV);
-                incAngSH = incAngS(~isSV);
-
-                % Pointers to global indices
-                partSV_dir = partS_dir(isSV, :);
-                partSH_dir = partS_dir(~isSV, :);
-            else
-                isSV = false(0,1);
-                incAngSV = [];
-                incAngSH = [];
-                partSV_dir = [];
-                partSH_dir = [];
-            end
-
-            % --- REFLECTION COEFFICIENTS ---
-            [out, angles] = obj.getZoeppritzCached();
-
-            % Helper for fast lookup
-            lookup = @(data, ang) interp1(out.j1_deg, data, ang, 'linear', 'extrap');
-
-            % --- P INCIDENCE ---
-            if nP > 0
-                % Get Energy Coefficient for P -> P reflection
-                Rpp_coeff = lookup(out.E_Rpp, incAngP);
-
-                p2p  = rand(nP,1) <= Rpp_coeff; % P -> P reflection
-                p2sv = ~p2p;                    % P -> SV reflection
-
-                % Get Angles (Snell's law is embedded in Zoeppritz output or recomputed)
-                angP2P  = angles.Rpp(incAngP(p2p))';
-                angP2SV = angles.Rpsv(incAngP(p2sv))';
-
-                % Get Amplitudes
-                ampP2P  = lookup(out.A_Rpp, incAngP(p2p));
-                ampP2SV = lookup(out.A_Rpsv, incAngP(p2sv));
-            else
-                p2p = []; p2sv = [];
-                angP2P = []; angP2SV = [];
-                ampP2P = []; ampP2SV = [];
-            end
-
-            % --- SV INCIDENCE ---
-            nSV = size(incAngSV, 1);
-            if nSV > 0
-                Rsvsv_coeff = lookup(out.E_Rsvsv, incAngSV);
-
-                sv2sv = rand(nSV,1) <= Rsvsv_coeff;
-                sv2p  = ~sv2sv;
-
-                angSV2SV = angles.Rsvsv(incAngSV(sv2sv))';
-                angSV2P  = angles.Rsvp(incAngSV(sv2p))';
-
-                ampSV2SV = lookup(out.A_Rsvsv, incAngSV(sv2sv));
-                ampSV2P  = lookup(out.A_Rsp, incAngSV(sv2p));
-            else
-                sv2sv = []; sv2p = [];
-                angSV2SV = []; angSV2P = [];
-                ampSV2SV = []; ampSV2P = [];
-            end
-
-            % --- SH INCIDENCE ---
-            nSH = size(incAngSH, 1);
-            if nSH > 0
-                % Free surface: SH reflects as SH (R=1)
-                sh2sh = true(nSH, 1);
-
-                angSH2SH = angles.Rsh(incAngSH)';
-                ampSH2SH = lookup(out.A_Rsh, incAngSH);
-            else
-                sh2sh = [];
-                angSH2SH = [];
-                ampSH2SH = [];
-            end
-
-            % --- OUTPUT ---
-            o.pparticle  = pIdx;
-            o.sparticle  = sIdx;
-            o.svparticle = isSV;
-            o.shparticle = ~isSV;
-
-            o.p2p   = p2p;
-            o.p2sv  = p2sv;
-
-            o.sv2sv = sv2sv;
-            o.sv2p  = sv2p;
-
-            o.sh2sh = sh2sh;
-
-            % Scattering angles (optional, if solver calculates them itself)
-            o.angPP   = angP2P;
-            o.angPSV  = angP2SV;
-            o.angSVSV = angSV2SV;
-            o.angSVP  = angSV2P;
-            o.angSHSH = angSH2SH;
-
-            o.ampPP   = ampP2P;
-            o.ampPSV  = ampP2SV;
-            o.ampSVSV = ampSV2SV;
-            o.ampSVP  = ampSV2P;
-            o.ampSHSH = ampSH2SH;
-        end
 
         function [out, angles] = getZoeppritzCached(obj)
             % Reuse the coefficients while the material properties remain unchanged.
@@ -2210,7 +2049,7 @@ classdef MaterialClass < handle
         out = ZoeppritzFluid(j1_deg,vp1,vs1,rho1,vp2,vs2,rho2);
         out = ZoeppritzSolid(j1_deg,vp1,vs1,rho1,vp2,vs2,rho2);
         out = ZoeppritzFluidIncident(thetaF,vpSolid,vsSolid,rhoSolid,vpFluid,rhoFluid);
-        function Microstruture = VoxelizeDomain(coordinates, D, L, resolution)
+        function microstructure = VoxelizeDomain(coordinates, D, L, resolution)
             %% VoxelizeDomain
             % Discretise a periodic domain into a binary pixel/voxel grid and
             % paint rods (1D), disks (2D), or spheres (3D) at the given centres.
@@ -2225,7 +2064,7 @@ classdef MaterialClass < handle
             %   resolution  : pixel/voxel edge length (isotropic)
             %
             % Output:
-            %   Microstruture : logical array
+            %   microstructure : logical array
             %                   1D → nx x 1
             %                   2D → nx x ny
             %                   3D → nx x ny x nz
@@ -2249,18 +2088,18 @@ classdef MaterialClass < handle
             n_obj = size(coordinates, 1);
             report_step = max(1, floor(n_obj / 10));
 
-            fprintf('Voxelizando o dominio (%dD)...\n', dim);
+            fprintf('Voxelizing the domain (%dD)...\n', dim);
 
             switch dim
                 % ---------------------------------------------------------
                 case 1
                     nx = ceil(L / resolution);
                     xv = linspace(0, L, nx);
-                    Microstruture = false(nx, 1);
+                    microstructure = false(nx, 1);
 
                     for i = 1:n_obj
                         if n_obj > 100 && mod(i, report_step) == 0
-                            fprintf('  Progresso: %.1f%%\n', 100*i/n_obj);
+                            fprintf('  Progress: %.1f%%\n', 100*i/n_obj);
                         end
                         cx = coordinates(i);
                         dx_c = abs(xv - cx); dx_c = min(dx_c, L - dx_c);
@@ -2268,7 +2107,7 @@ classdef MaterialClass < handle
                         if isempty(ix), continue; end
                         ddx = abs(xv(ix) - cx);
                         ddx = ddx - (ddx > L/2) * L;
-                        Microstruture(ix(abs(ddx) <= R)) = true;
+                        microstructure(ix(abs(ddx) <= R)) = true;
                     end
 
                     % ---------------------------------------------------------
@@ -2277,11 +2116,11 @@ classdef MaterialClass < handle
                     ny = ceil(L(2) / resolution);
                     xv = linspace(0, L(1), nx);
                     yv = linspace(0, L(2), ny);
-                    Microstruture = false(nx, ny);
+                    microstructure = false(nx, ny);
 
                     for i = 1:n_obj
                         if n_obj > 100 && mod(i, report_step) == 0
-                            fprintf('  Progresso: %.1f%%\n', 100*i/n_obj);
+                            fprintf('  Progress: %.1f%%\n', 100*i/n_obj);
                         end
                         cx = coordinates(i,1);
                         cy = coordinates(i,2);
@@ -2293,7 +2132,7 @@ classdef MaterialClass < handle
                         ddy = abs(yv(IY) - cy);   ddy = ddy - (ddy > L(2)/2) * L(2);
                         mask = ddx.^2 + ddy.^2 <= R^2;
                         lin_idx = sub2ind([nx ny], IX(mask), IY(mask));
-                        Microstruture(lin_idx) = true;
+                        microstructure(lin_idx) = true;
                     end
 
                     % ---------------------------------------------------------
@@ -2304,11 +2143,11 @@ classdef MaterialClass < handle
                     xv = linspace(0, L(1), nx);
                     yv = linspace(0, L(2), ny);
                     zv = linspace(0, L(3), nz);
-                    Microstruture = false(nx, ny, nz);
+                    microstructure = false(nx, ny, nz);
 
                     for i = 1:n_obj
                         if n_obj > 100 && mod(i, report_step) == 0
-                            fprintf('  Progresso: %.1f%%\n', 100*i/n_obj);
+                            fprintf('  Progress: %.1f%%\n', 100*i/n_obj);
                         end
                         cx = coordinates(i,1);
                         cy = coordinates(i,2);
@@ -2323,7 +2162,7 @@ classdef MaterialClass < handle
                         ddz = abs(zv(IZ) - cz);   ddz = ddz - (ddz > L(3)/2) * L(3);
                         mask = ddx.^2 + ddy.^2 + ddz.^2 <= R^2;
                         lin_idx = sub2ind([nx ny nz], IX(mask), IY(mask), IZ(mask));
-                        Microstruture(lin_idx) = true;
+                        microstructure(lin_idx) = true;
                     end
 
                     % ---------------------------------------------------------
@@ -2331,10 +2170,10 @@ classdef MaterialClass < handle
                     error('VoxelizeDomain: coordinates must have 1, 2, or 3 columns.');
             end
 
-            fprintf('Voxelizacao concluida.\n');
+            fprintf('Voxelization done.\n');
         end
         function [r_axis, S2_radial, S2_map, phi_vol, std_vol] = ...
-                CalcS2Correlation(Microestrutura, resolucao, L)
+                CalcS2Correlation(microstructure, voxelSize, L)
             %% CalcS2Correlation
             % Compute the isotropic two-point probability function S2(r)
             % for a 3D binary microstructure using the Wiener-Khinchin theorem
@@ -2350,17 +2189,17 @@ classdef MaterialClass < handle
             %
             % Syntax:
             %   [r_axis, S2_radial, S2_map, phi_vol, std_vol] = ...
-            %       MaterialClass.CalcS2Correlation(Microestrutura, resolucao, L)
+            %       MaterialClass.CalcS2Correlation(microstructure, voxelSize, L)
             %
             % Inputs:
-            %   Microestrutura : logical or numeric 3D array (binary: 0 = matrix,
+            %   microstructure : logical or numeric 3D array (binary: 0 = matrix,
             %                    1 = solid).  Size must be [nx ny nz].
-            %   resolucao      : voxel edge length (isotropic, same units as L).
+            %   voxelSize      : voxel edge length (isotropic, same units as L).
             %   L              : 1x3 domain size  [Lx  Ly  Lz]  (same units).
             %
             % Outputs:
-            %   r_axis    : 1D radial distance vector [resolucao/2 : resolucao : Lmin/2]
-            %               in the same units as resolucao / L.
+            %   r_axis    : 1D radial distance vector [voxelSize/2 : voxelSize : Lmin/2]
+            %               in the same units as voxelSize / L.
             %   S2_radial : 1D radially averaged S2(r), same length as r_axis.
             %   S2_map    : 3D S2 map before radial averaging (fftshifted, r=0 at centre).
             %   phi_vol   : mean volume fraction  phi = mean(I(:)).
@@ -2376,10 +2215,10 @@ classdef MaterialClass < handle
             %
             % See also: MaterialClass.VoxelizeDomain, MaterialClass.GetPSDFromImage
 
-            fprintf('Calculando funcao de correlacao S2(r)...\n');
+            fprintf('Computing the correlation function S2(r)...\n');
 
             % --- global statistics ---
-            I_float  = double(Microestrutura);
+            I_float  = double(microstructure);
             phi_vol  = mean(I_float(:));
             std_vol  = std(I_float(:));
 
@@ -2404,12 +2243,12 @@ classdef MaterialClass < handle
                 (0:cy-1) - center(2), ...
                 (0:cz-1) - center(3));
 
-            radius_grid = sqrt(X_grid.^2 + Y_grid.^2 + Z_grid.^2) * resolucao;
+            radius_grid = sqrt(X_grid.^2 + Y_grid.^2 + Z_grid.^2) * voxelSize;
 
             % --- radial binning ---
             max_r  = min(L) / 2;
-            edges  = 0 : resolucao : (max_r + resolucao);
-            r_axis = edges(1:end-1) + resolucao / 2;    % bin centres
+            edges  = 0 : voxelSize : (max_r + voxelSize);
+            r_axis = edges(1:end-1) + voxelSize / 2;    % bin centres
             n_bins = numel(r_axis);
 
             r_flat  = radius_grid(:);
@@ -2426,7 +2265,7 @@ classdef MaterialClass < handle
             % mean S2 per radial bin (accumarray is faster than a loop)
             S2_radial = accumarray(bin_valid, S2_valid, [n_bins 1], @mean, 0);
 
-            fprintf('Calculo de S2(r) concluido.\n');
+            fprintf('S2(r) done.\n');
         end
         function f_hat = hankel0_fwd(f_r, r, k, dr)
             %% hankel0_fwd

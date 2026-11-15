@@ -32,7 +32,7 @@ rng('shuffle');
 % =========================================================
 % 2. Phase 1 — RSA at reduced diameter
 % =========================================================
-DD_current = DD * (0.42 / target_phi);   % 1D scaling: linear (exponent = 1)
+DD_current = DD * min(1, 0.42 / target_phi);   % 1D scaling: linear; never above DD
 
 fprintf('\n--- Phase 1: RSA at reduced length ---\n');
 fprintf('    RSA length     : %g\n', DD_current);
@@ -213,6 +213,32 @@ for phase = 1:2000
     end
     step_size = max(step_size, DD*1e-6);
 end
+
+% =========================================================
+% 5. Hard-core MC equilibration at the final length
+%    RSA/LS configurations are not an equilibrium hard-rod fluid
+%    (too ordered: S(k->0) far below the exact Tonks/PY value).
+%    Overlap-free random moves relax them towards equilibrium.
+% =========================================================
+n_sweeps  = 200;   % ponytail: fixed count; raise if S(k->0) stays below theory
+step_size = DD * 0.2;
+for sweep = 1:n_sweeps
+    n_accepted = 0;
+    for i = 1:num_rods
+        trial_pos = mod(centers(i) + (rand - 0.5) * 2 * step_size, L);
+        if overlap_energy_1D(i, trial_pos, DD, centers, cell_head, cell_next, cell_size, ncell, L) == 0
+            ic = min(floor(centers(i) / cell_size) + 1, ncell);
+            [cell_head, cell_next] = cell_remove_1D(i, ic, cell_head, cell_next);
+            centers(i) = trial_pos;
+            ic = min(floor(trial_pos / cell_size) + 1, ncell);
+            cell_next(i) = cell_head(ic);
+            cell_head(ic) = i;
+            n_accepted = n_accepted + 1;
+        end
+    end
+    step_size = min(DD, step_size * (1 + 0.5*(n_accepted/num_rods - 0.4)));  % ~40 % acceptance
+end
+fprintf('  Equilibration: %d hard-core MC sweeps\n', n_sweeps);
 
 n_overlaps_resolved = count_overlaps_1D(num_rods, DD, centers, cell_head, cell_next, cell_size, ncell, L);
 real_phi = (num_rods * DD) / L;
