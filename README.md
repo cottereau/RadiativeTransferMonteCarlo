@@ -25,7 +25,7 @@ The code supports multiple geometries (Cartesian, spherical, cylindrical) and wa
 
 ### Prerequisites
 
-- MATLAB R2016b or later
+- MATLAB R2022a or later
 - (Optional) MATLAB Parallel Computing Toolbox for faster execution
 
 ### Installation
@@ -44,6 +44,8 @@ AddRTMCLib
 ```matlab
 AddRTMCLib('/path/to/RadiativeTransferMonteCarlo', false)   % this session only
 ```
+
+`AddRTMCLib` also makes legend entries clickable in every figure (click to hide/show a line; `legendToggle`). The examples write their animated GIFs to `Examples/tempdirGif/` (`gifPath`); set `makeMovie = false` at the top of an example to skip them.
 
 Parallel runs (`parfor`) resolve classes through the saved path and the current folder. If another folder on your saved path also defines a `MaterialClass`, run the simulations from the repository root or remove that folder from the saved path.
 
@@ -112,24 +114,32 @@ grid on;
 ## Project Structure
 
 ```
-├── Examples/                 # Example scripts and validation cases
-│   ├── source/               # Physical-source cases (Ricker, sampled, multifrequency)
+├── Examples/                 # Example cases (comparisons with theory live in tests/)
 │   ├── tmatrix/              # T-matrix medium study
-│   ├── mainAcoustics.m       # Acoustic wave examples
-│   ├── mainElastics.m        # Elastic wave examples
-│   └── RunAllTests.m         # Run all validation comparisons
+│   ├── tempdirGif/           # Animated GIFs written by the examples (created on demand, not tracked)
+│   ├── LambSEMvsRTE/         # Lamb engine against a 2-D spectral-element solution
+│   ├── mainAcoustics.m       # Acoustic wave quick start
+│   └── mainElastics.m        # Elastic wave quick start
 ├── @MaterialClass/           # Material properties, scattering cross-sections, Zoeppritz coefficients
 ├── +TMatrix/                 # Exact sphere scattering (SpectralLaw 'tmatrix', spheres only)
 ├── +Comparison/              # Comparison functions against literature
 ├── solver/                   # Particle initialization, propagation, observation, sources
-├── postprocessing/           # Plotting and export of energy diagnostics
-├── interfaceWaves/           # Rayleigh, Scholte and Stoneley interface-wave models (Xu et al. 2021)
+├── postprocessing/           # Plots and movies: energy diagnostics, channel energies, density surfaces, GIFs,
+│                             # meridian-plane snapshots (plotMeridianSlices), clickable legends (legendToggle)
+├── export/                   # Configuration export for the C++ engine (export_rtmc_config)
+├── interfaceWaves/           # Rayleigh, Scholte and Stoneley interface-wave models (Xu et al. 2021);
+│                             # interface channel energies, plane-wave packets (planeWaveParticles)
 ├── lamb/                     # Near-interface (Lamb) Monte Carlo engine
 │   ├── +lamb/                # f-k Green's functions of a planar interface, energy partition, DWN
 │   ├── @LambModel/           # Lamb Monte Carlo model (tables, emission, transport, observation)
 │   ├── studies/              # Case studies built on the Lamb engine
 │   └── doc/                  # Formulation (LambFK_Formulation.tex) and architecture notes
-├── tests/                    # Lamb engine gates, +lamb suite (tests/lambfk), source and solver checks
+├── tests/
+│   ├── unit/                 # Fast checks (sources, solver, T-matrix, interface waves, Lamb tables, +lamb)
+│   ├── validation/           # Physical benchmarks (Lamb equipartition, Xu 2021, Milne, examples vs literature)
+│   │   ├── interface/        # Interface channels vs Zoeppritz / plane-wave / point-source theory, both engines
+│   │   └── source/           # Ballistic source radiation vs the exact P/S cells
+│   └── runTests.m            # runTests('unit' | 'validation' | 'all' | <test name>)
 ├── AddRTMCLib.m              # Setup and path configuration (adds all subfolders)
 └── radiativeTransfer.m       # Main solver
 ```
@@ -142,8 +152,8 @@ grid on;
 | `MaterialClass()` | Material specification and scattering properties |
 | `sourcePointForce()`, `sourceMomentTensor()`, `sourceAcoustic()` | Physical point sources (force, moment tensor, acoustic) |
 | `sourceTimeFunction()`, `sourceEnergySpectrum()`, `radiativeTransferBroadband()` | Physical energy of a source with a time function |
-| `LambModel()` / `lambRTEModel()` | Near-interface Lamb Monte Carlo model |
-| `Examples/RunAllTests` | Run validation against published results |
+| `LambModel()` | Near-interface Lamb Monte Carlo model |
+| `runTests()` | Run the test suite (`tests/unit`, `tests/validation`) |
 
 ## Input Data Format
 
@@ -160,11 +170,33 @@ opts = struct('eventTime', 0, ...             % source emission time; earlier ou
               'packetSize', 1e5, ...          % particles per packet
               'scatteringAngleNodes', 1e6, ...% nodes of the scattering-angle CDFs
               'binAverage', false, ...        % average over each output time bin (timeSteps = 1 or polarized)
-              'polarized', false);            % unbounded 3-D Born pure-state transport
+              'polarized', false, ...         % unbounded 3-D Born pure-state transport
+              'keepParticles', false, ...     % return the final particle state in obs.particles
+              'maxStep', Inf, ...             % sub-step of the Lamb and Rayleigh engines
+              'fsbc', 'modeconv');            % free-surface condition of the Rayleigh engine
 obs = radiativeTransfer(geometry, source, material, observation, opts);
 ```
 
 Besides `obs.energyDensity` and `obs.energy` (captured energy, one column per mode), the output contains `obs.aliveEnergy` (surviving energy, including what lies outside the receiver grid), `obs.outsideObservationEnergy`, `obs.age` (time since the event), `obs.launchModeFraction` and `obs.modeLabels`.
+
+#### Given initial particles, custom observables and other engines
+
+Every simulation, including the examples, is solved by `radiativeTransfer`; the following inputs cover the cases that need more than a source and histogram bins:
+
+```matlab
+% start from a given particle set (rows: particles; p = true for P waves)
+P0 = struct('x', x0, 'dir', d0, 'perp', e0, 'p', isP, 'matIdx', ones(N,1));
+src = struct('type', 'particles', 'particles', P0);
+
+% record a row of per-particle SUMS at every output time
+observation = struct('time', t, 'observer', @(P,t) [nnz(P.matIdx==1), nnz(P.matIdx==2)]);
+
+obs = radiativeTransfer(geometry, src, material, observation, struct('keepParticles', true));
+obs.observed      % time x columns, divided by the number of particles
+obs.particles     % final particle state
+```
+
+With an observer, the histogram fields of `observation` (`x`, `y`, `z`, `directions`) are optional. The material also selects the propagation engine: a `MaterialClass` (or a cell array of them) for the radiative transfer of body waves, a `LambModel` for the near-interface Lamb engine (`source.type = 'lamb'` emits from a `lamb.PointSource`), or a model from `RayleighModel` for coupled body/Rayleigh waves (Xu et al. 2021). The Lamb and Rayleigh engines are observed through an observer and advance between output times in sub-steps of at most `opts.maxStep`; `opts.fsbc` selects the free-surface condition of the Rayleigh engine (`'modeconv'` or `'mirror'`).
 
 ### Geometry
 
@@ -194,6 +226,7 @@ where:
 | `dir = 2` | Plane boundary normal to the `y` direction, located at `y = val`.           |
 | `dir = 3` | Plane boundary normal to the `z` direction, located at `z = val`.           |
 | `dir = 4` | Cylindrical boundary of radius `val` around the `z` axis.                   |
+| `dir = 5` | Spherical boundary of radius `val` around the origin.                       |
 | `val`     | Boundary coordinate or radius.                                              |
 | `type`    | `'reflective'` (default) or `'absorbing'`. |
 
@@ -204,6 +237,8 @@ geometry.bnd(1) = struct('dir', 3, 'val', 0);
 ```
 
 defines a reflective plane boundary at `z = 0`. For elastic waves a reflective boundary uses the Zoeppritz coefficients of the material against air (`MaterialClass.ZoeppritzVsAir`); the small energy transmitted into the air is given to the converted reflected mode, so the boundary conserves energy.
+
+Propagation engine (`material.timeSteps = 0`, the default): an unbounded single material goes through `propagateParticleSmallDt` (small time steps, scattering and intrinsic attenuation, no boundary code; exact free flight when there is neither scattering nor attenuation); any boundary or several materials go through `propagateParticleMultiMaterial`. `timeSteps = 1` uses the event-driven `propagateParticle` (unbounded only).
 
 #### Several materials
 
@@ -219,6 +254,20 @@ obs = radiativeTransfer(geometry, source, material, observation);
 For elastic waves `obs.energy` has one row per time and two columns, P and S energy; `sum(obs.energy, 2)` is the total, which stays equal to 1 without absorbing boundaries or intrinsic attenuation.
 
 `dir` = 1, 2 or 3 gives a plane normal to x, y or z (layered media), 4 a cylinder around z, 5 a sphere (concentric shells). P, SV and SH particles are reflected or transmitted, with mode conversion, by the solid-solid or solid-fluid Zoeppritz coefficients. Boundaries without `mat` behave as in the single-material case.
+
+#### Interface channels
+
+Energies at a planar interface z = 0 are split into channels named by mode and medium, the same for the Zoeppritz engine (`MaterialClass`) and the Lamb engine (`LambModel`):
+
+| Channel | Meaning |
+|---|---|
+| `P1`, `SV1`, `SH1` | P, SV and SH energy in medium 1 (z > 0, the incidence or source side) |
+| `P2`, `SV2`, `SH2` | P, SV and SH energy in a solid medium 2 (z < 0) |
+| `Pf` | energy in a fluid medium (no shear) |
+| `iw` | interface wave: Rayleigh (free surface), Scholte (solid-fluid), Stoneley (solid-solid) |
+| `leaky` | leaky interface waves |
+
+SV and SH are the projections of the S polarization on the plane of incidence (normal z) and on its normal. Plane-wave theory: `lamb.energy.rtCoefficients`; point-source channel powers: `lamb.rte.channelQ`. `channelEnergies`, `energyTimeSeries`, `energyDensity` and `planeWaveParticles` (interfaceWaves/) measure them with this convention; tests/validation/interface checks them against theory for both engines.
 
 ### Source
 
@@ -268,7 +317,7 @@ source = struct('numberParticles', 1e6, ...
 `sourcePointForce`, `sourceMomentTensor` and `sourceAcoustic` build 3-D point sources with the exact far-field radiation of a force, a seismic moment tensor (Aki & Richards 2002, Ch. 4) or an acoustic volume injection and/or force:
 
 ```matlab
-opts   = struct('position', [0 0 0], 'lambda', 1e-3, 'numberParticles', 1e6);
+opts   = struct('position', [0 0 0], 'numberParticles', 1e6);       % optional 'lambda' (default 0)
 source = sourcePointForce([0 0 1], vp, vs, rho, opts);                  % force vector F [N]
 source = sourceMomentTensor(M, vp, vs, rho, opts);                      % symmetric 3x3 M [N m]
 source = sourceMomentTensor([strike dip rake M0], vp, vs, rho, opts);   % double couple (degrees, N m), x north, y east, z down
@@ -276,7 +325,7 @@ source = sourceAcoustic(Q, F, c, rho, opts);                            % volume
 obs = radiativeTransfer(geometry, source, material, observation);
 ```
 
-`source.fP` and `source.fS` are the energy fractions radiated in P and S by the physical source. `opts.launchMode` selects `'mixed'` (default: each particle is P or S with these fractions), `'P'` or `'S'` (conditional launch of one mode with its own angular law). Directions follow the energy radiation pattern of the launched mode, S particles are polarized along the far-field S amplitude, and `lambda` is a numerical position jitter (the point-source limit is used). The acoustic source radiates as `(rho c Q + n.F)^2`: monopole, dipole, or their cardioid. Several sources can be combined as a cell array with `.fraction` fields; the particle counts are allocated once over all sources and modes before packetization.
+`source.fP` and `source.fS` are the energy fractions radiated in P and S by the physical source. `opts.launchMode` selects `'mixed'` (default: each particle is P or S with these fractions), `'P'` or `'S'` (conditional launch of one mode with its own angular law). Directions follow the energy radiation pattern of the launched mode, S particles are polarized along the far-field S amplitude, and `lambda` is an optional numerical position jitter (default `0`, the point-source limit). The acoustic source radiates as `(rho c Q + n.F)^2`: monopole, dipole, or their cardioid. Several sources can be combined as a cell array with `.fraction` fields; the particle counts are allocated once over all sources and modes before packetization.
 
 #### Broadband (physical energy)
 
@@ -288,7 +337,7 @@ spectrum = sourceEnergySpectrum(source, wave);
 out      = radiativeTransferBroadband(geometry, spectrum, @(f) makeMaterial(f), observation, opts);
 ```
 
-`Examples/FontePointForceBroadband.m`, `Examples/FonteMomentTensorBroadband.m` and `Examples/source/` contain complete cases.
+`Examples/BroadbandSourcesElastic3D.m` (explosion + double couple in a Gaussian medium, checked against the P/S conversion ODE `modalRelaxation`) and `Examples/BroadbandSourcesAcoustic3D.m` (monopole + dipole in an exponential medium) combine a Ricker and an external sampled waveform.
 
 ### Observation
 
@@ -320,13 +369,6 @@ Materials are created with
 material = MaterialClass(geometry, freq, acoustics, v, cv, corr, acf, lc);
 ```
 
-`material.scatteringModel` identifies how the DSCS is constructed. Its default
-is `'parameterFluctuations'`; the `polycrystal3D` selects
-`'polycrystal'` automatically. `material.correlationStructure` describes the
-directional structure of the correlation statistics and is currently
-`'isotropic'`. The future `'anisotropic'` option refers to direction-dependent
-correlation structure, not merely to angle-dependent scattering.
-
 where:
 
 | Argument / field | Description                                                                                                                            |
@@ -340,6 +382,13 @@ where:
 | `acf`            | Autocorrelation model.                                                                                                                 |
 | `lc`             | Correlation length.                                                                                                                    |
 | `material.Q` | Intrinsic quality factor. Default: `Inf`, meaning no intrinsic attenuation. For acoustics, use a scalar. For elastic waves, use either a scalar value for both modes or `[QP QS]`. |
+
+`material.scatteringModel` identifies how the DSCS is constructed. Its default
+is `'parameterFluctuations'`; `MaterialClass.polycrystal3D` selects
+`'polycrystal'` automatically. `material.correlationStructure` describes the
+directional structure of the correlation statistics and is currently
+`'isotropic'`. The future `'anisotropic'` option refers to direction-dependent
+correlation structure, not merely to angle-dependent scattering.
 
 For acoustic waves,
 
@@ -413,7 +462,7 @@ obs = radiativeTransfer(geometry,source,material,observation);
 
 The exponential parameter `a` is the decay length scale in
 `eta(r)=exp(-r/a)`. The resulting dimensional spectral TPCF uses the
-`(2*pi)^(-3)` based on our Fourier convention. The selected TPCF is stored in
+`(2*pi)^(-3)` factor of our Fourier convention. The selected TPCF is stored in
 `material.TPCF`, while the single-crystal data are stored in
 `material.singleCrystal`.
 
@@ -484,7 +533,7 @@ cross-section matrix `material.Sigma`, its inverse angular CDFs, and the P- and
 S-wave mean free times and paths.
 
 `Examples/PolycrystalElastic3D.m` is a complete bounded case study (without
-conisdering the surface (Rayleigh) mode). It uses a compact P-wave point 
+considering the surface (Rayleigh) mode). It uses a compact P-wave point 
 source in a 3 mm diameter by 3 mm long cylindrical alpha-iron sample. 
 From the repository root, run:
 
@@ -507,8 +556,8 @@ Currently supported options include:
 | `'gaussian'`           | Gaussian correlation model.                                         |
 | `'power_law'`          | Power-law correlation model.                                        |
 | `'VonKarman'`          | von Kármán correlation model. Requires `material.SpectralParam.nu`. |
-| `'triangular'`         | Triangular spectral model.                                          |
-| `'low_pass'`           | Low-pass spectral model.                                            |
+| `'triangular'`         | Triangular spectral model (2D and 3D only).                         |
+| `'low_pass'`           | Low-pass spectral model (2D and 3D only).                           |
 | `'monodispersesphere'` | Randomly placed hard spheres/disks (Percus-Yevick). Parameters `SpectralParam.rhoS` (volume fraction) and `SpectralParam.Diam`. In 3D the PSDF is built directly in wavenumber space, so `Phi(0) = 1/(6 pi^2)`. |
 | `'image'`              | Spectrum estimated from an image or binary microstructure.          |
 | `'Imported'`           | User-imported autocorrelation function, `material.ImportPSDF(R, r)`; `Lc` and `Phi` follow from `CalcLc` and `CalcPhi` in `material.d` dimensions. |
@@ -636,7 +685,7 @@ This helps us track the use of the code and supports further development.
 ## Support & Documentation
 
 - **Examples**: See [Examples/](Examples/) directory for complete workflows
-- **Validation**: Run [Examples/RunAllTests.m](Examples/RunAllTests.m) to reproduce published results
+- **Validation**: run `runTests('validation')` ([tests/runTests.m](tests/runTests.m)); `tests/validation/testExamples.m` reproduces the published isotropic/anisotropic results
 
 ## Contributing & Support
 
