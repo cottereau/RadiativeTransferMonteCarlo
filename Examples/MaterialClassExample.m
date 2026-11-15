@@ -1,6 +1,7 @@
 close all
 clear variables
 clc
+legendToggle                               % click a legend entry to hide/show it
 %% define an acoustics material
 for d = 2:3
     % geometry
@@ -36,6 +37,36 @@ for d = 2:3
 
         disp(['Diffusion coefficient in Acoustic material: ', num2str(matAcus.Diffusivity)])
         disp(['Diffusion coefficient in Elastic material: ', num2str(matElas.Diffusivity)])
+    end
+end
+%% diffusion coefficient vs frequency, one line per spectral law
+% Same media as above. Acoustic k*lc = 2*pi*f*lc/v spans 0.6-63 (Rayleigh to
+% forward scattering); elastic k_P*lc spans 0.1-10. Click a legend entry to
+% hide/show its line.
+freqs = logspace(0, 2, 25);                                  % Hz
+Dif   = zeros(numel(freqs), numel(SpectralLaw_def), 2, 2);   % f x law x (acoustic, elastic) x (2D, 3D)
+for d = 2:3
+    geometry = struct('dimension', d);
+    for id = 1:numel(SpectralLaw_def)
+        for jf = 1:numel(freqs)
+            mA = MaterialClass(geometry, freqs(jf), true, 1, [0.1 0.2], -0.5, SpectralLaw_def{id}, 0.1);
+            mE = MaterialClass(geometry, freqs(jf), false, [6 6/sqrt(3)], [0.8 0.8 0.], [0.1 0. 0.], SpectralLaw_def{id}, 0.1);
+            mA = mA.prepareSigma(mA, d);
+            mE = mE.prepareSigma(mE, d);
+            Dif(jf, id, 1, d-1) = mA.Diffusivity;
+            Dif(jf, id, 2, d-1) = mE.Diffusivity;
+        end
+    end
+end
+kind = {'Acoustic', 'Elastic'};
+figure('Position', [100 100 1000 720]);
+for d = 2:3
+    for m = 1:2
+        subplot(2, 2, 2*(d-2) + m);
+        loglog(freqs, Dif(:,:,m,d-1), 'LineWidth', 1.5); grid on; box on;
+        xlabel('Frequency [Hz]'); ylabel('Diffusion coefficient');
+        title(sprintf('%s, %dD, l_c = 0.1', kind{m}, d));
+        legend(SpectralLaw_def, 'Location', 'best', 'Interpreter', 'none');
     end
 end
 %% plots
@@ -95,11 +126,11 @@ matMD3.SpectralParam = struct('rhoS',phi3,'Diam',Dsphere);
 matMD3.getPSDF;   % calls MonoDisperseSphere internally (sets obj.R, obj.Phi, obj.CorrelationLength)
 matMD3 = matMD3.prepareSigma(matMD3, matMD3.d);
 
-L1 = [50 50 50]*Dsphere;
+L1 = [20 20 20]*Dsphere;   % 160^3 voxels at D/8; 50 D at D/10 needs > 8 GB
 centersSphere = MaterialClass.CreateSphereComposite(L1,Dsphere,phi3);
 MaterialClass.plot_map(centersSphere, Dsphere, L1);
 
-resolution = Dsphere/10;
+resolution = Dsphere/8;
 
 M3D = MaterialClass.VoxelizeDomain(centersSphere, Dsphere, L1, resolution);
 fprintf('3D phi_vox = %.4f\n', mean(M3D(:)));
@@ -111,14 +142,20 @@ mat3D.GetPSDFromImage(M3D, resolution);
 
 
 
-matMD3.PlotCorrelation;
-hold on
-plot(mat3D.r,mat3D.R( mat3D.r))
-xlim([0 50*Dsphere])
+% compare in physical units (each model has its own Lc): r/D and k*D
+r = linspace(0, 6, 500)*Dsphere;
+figure; hold on; grid on; box on
+plot(r/Dsphere, matMD3.R(r/matMD3.CorrelationLength), 'k-', 'LineWidth', 2)
+plot(r/Dsphere, mat3D.R(r/mat3D.CorrelationLength), 'r--', 'LineWidth', 2)
+xlabel('r / D'); ylabel('R(r)'); legend('Analytical (PY)', 'Microstructure')
+title('3D: autocorrelation')
 
-matMD3.PlotPSD;
-hold on
-plot(mat3D.k,mat3D.Phi(mat3D.k))
+kD = linspace(1e-3, 20, 500);
+figure; hold on; grid on; box on
+plot(kD, (matMD3.CorrelationLength/Dsphere)^3*matMD3.Phi(kD/Dsphere*matMD3.CorrelationLength), 'k-', 'LineWidth', 2)
+plot(kD, (mat3D.CorrelationLength/Dsphere)^3*mat3D.Phi(kD/Dsphere*mat3D.CorrelationLength), 'r--', 'LineWidth', 2)
+xlabel('k \cdot D'); ylabel('\Phi(k) / D^3'); legend('Analytical (PY)', 'Microstructure')
+title('3D: power spectral density')
 
 %%
 
@@ -155,11 +192,17 @@ mat2D.d = 2;
 mat2D.GetPSDFromImage(M2D, resolution);
 
 
-matMD2.PlotCorrelation;
-hold on
-plot(mat2D.r,mat2D.R( mat2D.r))
-xlim([0 50*Dsphere])
+% compare in physical units (each model has its own Lc): r/D and k*D
+r = linspace(0, 6, 500)*Dsphere;
+figure; hold on; grid on; box on
+plot(r/Dsphere, matMD2.R(r/matMD2.CorrelationLength), 'k-', 'LineWidth', 2)
+plot(r/Dsphere, mat2D.R(r/mat2D.CorrelationLength), 'r--', 'LineWidth', 2)
+xlabel('r / D'); ylabel('R(r)'); legend('Analytical (PY)', 'Microstructure')
+title('2D: autocorrelation')
 
-matMD2.PlotPSD;
-hold on
-plot(mat2D.k,mat2D.Phi(mat2D.k))
+kD = linspace(1e-3, 20, 500);
+figure; hold on; grid on; box on
+plot(kD, (matMD2.CorrelationLength/Dsphere)^2*matMD2.Phi(kD/Dsphere*matMD2.CorrelationLength), 'k-', 'LineWidth', 2)
+plot(kD, (mat2D.CorrelationLength/Dsphere)^2*mat2D.Phi(kD/Dsphere*mat2D.CorrelationLength), 'r--', 'LineWidth', 2)
+xlabel('k \cdot D'); ylabel('\Phi(k) / D^2'); legend('Analytical (PY)', 'Microstructure')
+title('2D: power spectral density')

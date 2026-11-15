@@ -1,6 +1,7 @@
 close all
 clearvars
 clc
+legendToggle                               % click a legend entry to hide/show it
 
 titlecase = 'Movie for the 3D acoustic case with anisotropic scattering';
 disp(['Testing ' titlecase ' ...']);

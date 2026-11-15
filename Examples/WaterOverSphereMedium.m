@@ -31,6 +31,7 @@
 %  MATERIALCLASS/MONODISPERSESPHERE.
 
 clear; clc; rng(7);
+legendToggle                               % click a legend entry to hide/show it
 
 %% 1. Parameters
 f0    = 500e3;          % Hz
@@ -48,7 +49,9 @@ water.d = 3;  water.acoustics = false;
 water.vp = 1480;  water.vs = 0;  water.rho = 1000;
 water.Frequency = f0;
 water.timeSteps = 0;
-water.meanFreeTime = [Inf; Inf];       % the layer itself does not scatter
+zeroSigma = @(theta) zeros(size(theta));
+water.sigma = {zeroSigma zeroSigma; zeroSigma zeroSigma};  % the layer itself does not scatter
+water.meanFreeTime = [Inf; Inf];
 water.P2P = 1;  water.S2S = 1;
 zeroInv = @(u) zeros(size(u));
 water.invcdf = {zeroInv zeroInv; zeroInv zeroInv};
@@ -104,10 +107,8 @@ P.matIdx = ones(N,1);                  % starts in the water
 
 %% 6. Propagate, recording energy by region and mode
 tVec = linspace(0, Tend, nOut);
-Ebud = zeros(nOut,3);                  % water P | composite P | composite S
 
 zEdges = linspace(0, 0.30, 121);  zc = 0.5*(zEdges(1:end-1)+zEdges(2:end));
-Ez = zeros(nOut, numel(zc), 2);        % depth profile, BOTH media: P, S
 
 % Receiver array on the surface: 128 sensors, 64 each side of the source, in
 % the y = 0 plane. They sit inside the water, so they can only ever record P
@@ -118,49 +119,31 @@ xs     = dxs*[-(63.5:-1:0.5), (0.5:1:63.5)];     % 128 positions, none at x = 0
 sEdges = [xs - dxs/2, xs(end)+dxs/2];
 ysl    = 5e-3;                                   % half-thickness in y of a sensor cell
 zsens  = 5e-3;                                   % sensor cells span 0 <= z <= zsens
-Esens  = zeros(nOut, numel(xs));
 
 xEdges = linspace(-0.15, 0.15, 121);
 zgEdges = linspace(0, 0.30, 121);
 xg = 0.5*(xEdges(1:end-1)+xEdges(2:end));
 zg = 0.5*(zgEdges(1:end-1)+zgEdges(2:end));
 slab = 0.01;
-frames = zeros(nOut, numel(xg), numel(zg), 2);
 
 fprintf('\npropagating %g particles over %d output times...\n', N, nOut);
 tic
-for it = 1:nOut
-    if it > 1
-        P = propagateParticleMultiMaterial(matArray, geometry, P, tVec(it));
-    end
-    inW = P.matIdx==1 & P.alive;
-    inC = P.matIdx==2 & P.alive;
-    Ebud(it,:) = [nnz(inW), nnz(inC & P.p), nnz(inC & ~P.p)]/N;
-
-    ib = discretize(P.x(:,3), zEdges);
-    okP = P.alive &  P.p & ~isnan(ib);
-    okS = P.alive & ~P.p & ~isnan(ib);
-    Ez(it,:,1) = accumarray(ib(okP), 1, [numel(zc) 1])/N;
-    Ez(it,:,2) = accumarray(ib(okS), 1, [numel(zc) 1])/N;
-
-    % Receiver array
-    inCell = P.alive & abs(P.x(:,2)) < ysl & P.x(:,3) >= 0 & P.x(:,3) <= zsens;
-    is = discretize(P.x(:,1), sEdges);
-    hit = inCell & ~isnan(is);
-    if any(hit)
-        Esens(it,:) = accumarray(is(hit), 1, [numel(xs) 1]).'/N;
-    end
-
-    sl = abs(P.x(:,2)) < slab & P.alive;
-    frames(it,:,:,1) = histcounts2(P.x(sl& P.p,1), P.x(sl& P.p,3), xEdges, zgEdges)/N;
-    frames(it,:,:,2) = histcounts2(P.x(sl&~P.p,1), P.x(sl&~P.p,3), xEdges, zgEdges)/N;
-
-    if mod(it, max(1,round(nOut/10)))==0
-        fprintf('  %3.0f%%  water %.3f | comp P %.3f | comp S %.3f\n', ...
-            100*it/nOut, Ebud(it,1), Ebud(it,2), Ebud(it,3));
-    end
-end
+observation = struct('time', tVec, 'observer', @(Q,t) waterObserver(Q, zEdges, ...
+    sEdges, ysl, zsens, xEdges, zgEdges, slab));
+obs = radiativeTransfer(geometry, struct('type','particles','particles',P), matArray, ...
+    observation, struct('keepParticles', true));
 toc
+O = obs.observed;                                    % per-particle sums / N
+nz = numel(zc);  ns = numel(xs);  ng = numel(xg)*numel(zg);
+Ebud   = O(:, 1:3);                                  % water P | composite P | composite S
+Ez     = reshape(O(:, 3+(1:2*nz)), nOut, nz, 2);     % depth profile, BOTH media: P, S
+Esens  = O(:, 3+2*nz+(1:ns));                        % receiver array
+frames = reshape(O(:, 3+2*nz+ns+(1:2*ng)), nOut, numel(xg), numel(zg), 2);
+P = obs.particles;
+for it = max(1,round(nOut/10)):max(1,round(nOut/10)):nOut
+    fprintf('  %3.0f%%  water %.3f | comp P %.3f | comp S %.3f\n', ...
+        100*it/nOut, Ebud(it,1), Ebud(it,2), Ebud(it,3));
+end
 
 %% 7. Checks
 fprintf('\n--- checks ---\n');
@@ -175,9 +158,9 @@ fprintf('equipartition (vp/vs)^3 = %.3f, measured S/P in composite = %.3f\n', ..
 
 %% 8. Energy budget vs time
 figure('Name','Energy budget','Color','w','Position',[80 80 780 480]);
-plot(1e6*tVec, Ebud(:,1), 'b-', 'LineWidth',1.6); hold on
+plot(1e6*tVec, Ebud(:,1), '-', 'Color',[0 0.6 0.85], 'LineWidth',1.6); hold on
 plot(1e6*tVec, Ebud(:,2), 'r-', 'LineWidth',1.6);
-plot(1e6*tVec, Ebud(:,3), 'g-', 'LineWidth',1.6);
+plot(1e6*tVec, Ebud(:,3), '-', 'Color',[0.93 0.6 0], 'LineWidth',1.6);
 plot(1e6*tVec, sum(Ebud,2), 'k--', 'LineWidth',1.1);
 xline(1e6*(H-zsrc)/water.vp, 'k:', 'first arrival at interface', 'LineWidth',1.2);
 xlabel('t (\mus)'); ylabel('energy fraction'); grid on; box on
@@ -240,7 +223,7 @@ hold off
 subplot(1,2,2);
 semilogy(1e6*tVec, sum(Esens,2), 'k-', 'LineWidth',1.5); hold on
 semilogy(1e6*tVec, sum(Esens(:,abs(xs)<=0.02),2), 'r-', 'LineWidth',1.2);
-semilogy(1e6*tVec, sum(Esens(:,abs(xs)> 0.04),2), 'b-', 'LineWidth',1.2);
+semilogy(1e6*tVec, sum(Esens(:,abs(xs)> 0.04),2), '-', 'Color',[0 0.6 0.85], 'LineWidth',1.2);
 xline(1e6*tSpec, 'k--', 'LineWidth',1.2);
 xlabel('t (\mus)'); ylabel('energy on the array'); grid on
 legend('all 128 sensors','|x| <= 20 mm (near offset)','|x| > 40 mm (far offset)', ...
@@ -258,6 +241,8 @@ fprintf('energy on the array after 2x the specular time: %.4e of the source\n', 
 fprintf('  (that late coda is the backscatter the sphere medium produced)\n');
 
 %% 12. Animation of the x-z slice
+makeMovie = true;                          % animated GIF in tempdirGif/
+gifFile   = gifPath('WaterOverSphereMedium');
 figure('Name','P/S energy, x-z slice','Color','w','Position',[80 80 1100 520]);
 cl = [0 max(frames(:))];  if cl(2)<=0, cl(2)=1; end
 nm = {'P','S'};
@@ -278,8 +263,33 @@ for it = 1:nOut
     sgtitle(sprintf('t = %.1f \\mus   (frame %d/%d)   solid = free surface, dashed = water/composite', ...
         1e6*tVec(it), it, nOut));
     drawnow
+    if makeMovie, appendGifFrame(gifFile, gcf, it == 1); end
 end
 
 %%
 save("WaterLayerOverAmonodisperse.mat")
 load("WaterLayerOverAmonodisperse.mat")
+
+% -------------------------------------------------------------------------
+function o = waterObserver(P, zEdges, sEdges, ysl, zsens, xEdges, zgEdges, slab)
+% Energy by region and mode, depth profile, surface receiver array and the
+% x-z slice histograms (counts; radiativeTransfer divides by the number of
+% particles).
+nz = numel(zEdges)-1;  ns = numel(sEdges)-1;
+inW = P.matIdx==1 & P.alive;
+inC = P.matIdx==2 & P.alive;
+bud = [nnz(inW), nnz(inC & P.p), nnz(inC & ~P.p)];
+ib  = discretize(P.x(:,3), zEdges);
+okP = P.alive &  P.p & ~isnan(ib);
+okS = P.alive & ~P.p & ~isnan(ib);
+ezP = accumarray(ib(okP), 1, [nz 1]).';
+ezS = accumarray(ib(okS), 1, [nz 1]).';
+inCell = P.alive & abs(P.x(:,2)) < ysl & P.x(:,3) >= 0 & P.x(:,3) <= zsens;
+is  = discretize(P.x(:,1), sEdges);
+hit = inCell & ~isnan(is);
+es  = accumarray(is(hit), 1, [ns 1]).';
+sl  = abs(P.x(:,2)) < slab & P.alive;
+hP  = histcounts2(P.x(sl& P.p,1), P.x(sl& P.p,3), xEdges, zgEdges);
+hS  = histcounts2(P.x(sl&~P.p,1), P.x(sl&~P.p,3), xEdges, zgEdges);
+o = [bud, ezP, ezS, es, hP(:).', hS(:).'];
+end

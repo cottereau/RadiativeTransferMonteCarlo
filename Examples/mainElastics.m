@@ -2,6 +2,7 @@
 % with standard deviation source.lambda and uniformly-distributed angle(s).
 % The initial direction is uniform.
 clc
+legendToggle                               % click a legend entry to hide/show it
 
 geometry = struct( 'dimension', 3 );
 

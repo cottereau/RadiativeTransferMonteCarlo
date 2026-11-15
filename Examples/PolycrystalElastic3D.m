@@ -1,6 +1,7 @@
 close all
 clearvars
 clc
+legendToggle                               % click a legend entry to hide/show it
 
 %POLYCRYSTALELASTIC3D Elastic RTE simulation in a cylindrical polycrystal.
 %
@@ -166,9 +167,9 @@ receiverS = squeeze(SenergyDensity(radialIndex,axialIndex,:));
 receiverTotal = receiverP + receiverS;
 
 figure('Color', 'w', 'Name', 'Polycrystal receiver histories');
-semilogy(obs.t*1e6, max(receiverP,energyFloor), 'LineWidth', 1.5);
+semilogy(obs.t*1e6, max(receiverP,energyFloor), '-r', 'LineWidth', 1.5);
 hold on
-semilogy(obs.t*1e6, max(receiverS,energyFloor), 'LineWidth', 1.5);
+semilogy(obs.t*1e6, max(receiverS,energyFloor), '-', 'Color',[0 0.6 0.85], 'LineWidth', 1.5);
 semilogy(obs.t*1e6, max(receiverTotal,energyFloor), 'k-', 'LineWidth', 1.5);
 grid on
 box on

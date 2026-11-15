@@ -7,6 +7,7 @@
 close all
 clearvars
 clc
+legendToggle                               % click a legend entry to hide/show it
 
 titlecase = '3D acoustic case with isotropic scattering';
 disp(['Testing ' titlecase ' ...']);
@@ -43,8 +44,8 @@ EY = Comparison.randomWalkYoshimoto( geometry, source, material, observation );
 figure; hold on; grid on; box on;
 h1 = semilogy( obs.t, Eus(inds,:), '-k' );
 h2 = semilogy( obs.t, EY(inds,:), '-r' );
-h3 = semilogy( obs.t, EP(inds,:), '-b' );
-h4 = semilogy( obs.t, Ediff(inds,:), ':r' );
+h3 = semilogy( obs.t, EP(inds,:), '-', 'Color',[0 0.6 0.85] );
+h4 = semilogy( obs.t, Ediff(inds,:), ':', 'Color',[0.93 0.6 0], 'LineWidth', 1.5 );
 set(gca, 'YScale', 'log'); ylim([1e-5 1]);
 legend( [h1(1), h2(1), h3(1), h4(1)], ...
     {'Monte Carlo (our code)', 'Monte Carlo (Yoshimoto 2000)', ...
@@ -59,8 +60,8 @@ inds = [60 150 240];
 figure; hold on; grid on; box on;
 h1 = semilogy( obs.x, Eus(:,inds), '-k' );
 h2 = semilogy( obs.x, EY(:,inds), '-r' );
-h3 = semilogy( obs.x, EP(:,inds), '-b' );
-h4 = semilogy( obs.x, Ediff(:,inds), ':r' );
+h3 = semilogy( obs.x, EP(:,inds), '-', 'Color',[0 0.6 0.85] );
+h4 = semilogy( obs.x, Ediff(:,inds), ':', 'Color',[0.93 0.6 0], 'LineWidth', 1.5 );
 set(gca, 'YScale', 'log'); ylim([1e-5 1]);
 legend( [h1(1), h2(1), h3(1), h4(1)], ...
     {'Monte Carlo (our code)', 'Monte Carlo (Yoshimoto 2000)', ...
@@ -109,3 +110,16 @@ title(titlecase);
 % qr = 0;
 % % Alternativa: se quiser Neumann (fluxo zero para domínio infinito), use pr=0, qr=1 => 0 + 1*f=0 => f=0
 % end
+
+%% Radial profiles at a few instants, snapshots and movie
+makeMovie = true;                          % animated GIF in tempdirGif/
+tSnap = [1 3 6 12];
+its   = arrayfun(@(ts) find(obs.t >= ts, 1), tSnap);
+cols  = {'k', 'r', [0 0.6 0.85], [0.93 0.6 0]};
+
+gifFile = '';
+if makeMovie, gifFile = gifPath('IsotropicAcoustic3D'); end
+plotMeridianSlices(observation.x, [-pi/2 pi/2], obs.t, reshape(Eus, size(Eus,1), 1, []), ...
+    titles={'Monte Carlo'}, snapshotTimes=tSnap, gifFile=gifFile, ...
+    lengthScale=1, lengthUnit='m', axisLabels={'x','z'});
+if makeMovie, fprintf('Movie written to %s\n', gifFile); end

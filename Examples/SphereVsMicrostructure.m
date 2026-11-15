@@ -1,5 +1,8 @@
 %% create material with monodisperse sphere/disk/rod ACF
-ccc
+close all
+clear all
+clc
+legendToggle                               % click a legend entry to hide/show it
 
 % 3D - spheres
 matMD3 = MaterialClass();
@@ -37,7 +40,7 @@ mat3D.GetPSDFromImage(M3D, resolution);
 % Compare in physical r/D units (independent of Lc normalisation)
 figure;
 r_phys = linspace(0, 6*Dsphere, 500);
-plot(r_phys/Dsphere, matMD3.R(r_phys/matMD3.CorrelationLength), 'b-', 'LineWidth', 2)
+plot(r_phys/Dsphere, matMD3.R(r_phys/matMD3.CorrelationLength), 'k-', 'LineWidth', 2)
 hold on
 plot(r_phys/Dsphere, mat3D.R(r_phys/mat3D.CorrelationLength), 'r--', 'LineWidth', 2)
 xlabel('r / D'); ylabel('R(r)')
@@ -53,7 +56,7 @@ Lc_MD3 = matMD3.CorrelationLength;
 Lc_3D  = mat3D.CorrelationLength;
 PSD_MD3 = (Lc_MD3/Dsphere)^3 * matMD3.Phi(k_phys * Lc_MD3);
 PSD_3D  = (Lc_3D/Dsphere)^3  * mat3D.Phi( k_phys * Lc_3D);
-plot(k_D, PSD_MD3, 'b-',  'LineWidth', 2)
+plot(k_D, PSD_MD3, 'k-',  'LineWidth', 2)
 hold on
 plot(k_D, PSD_3D,  'r--', 'LineWidth', 2)
 xlabel('k \cdot D'); ylabel('\Phi(k) / D^3')
@@ -97,7 +100,7 @@ mat2D.GetPSDFromImage(M2D, resolution);
 % Compare in physical r/D units
 figure;
 r_phys2 = linspace(0, 6*Dsphere, 500);
-plot(r_phys2/Dsphere, matMD2.R(r_phys2/matMD2.CorrelationLength), 'b-', 'LineWidth', 2)
+plot(r_phys2/Dsphere, matMD2.R(r_phys2/matMD2.CorrelationLength), 'k-', 'LineWidth', 2)
 hold on
 plot(r_phys2/Dsphere, mat2D.R(r_phys2/mat2D.CorrelationLength), 'r--', 'LineWidth', 2)
 xlabel('r / D'); ylabel('R(r)')
@@ -113,7 +116,7 @@ Lc_MD2 = matMD2.CorrelationLength;
 Lc_2D  = mat2D.CorrelationLength;
 PSD_MD2 = (Lc_MD2/Dsphere)^2 * matMD2.Phi(k_phys2 * Lc_MD2);
 PSD_2D  = (Lc_2D/Dsphere)^2  * mat2D.Phi( k_phys2 * Lc_2D);
-plot(k_D2, PSD_MD2, 'b-',  'LineWidth', 2)
+plot(k_D2, PSD_MD2, 'k-',  'LineWidth', 2)
 hold on
 plot(k_D2, PSD_2D,  'r--', 'LineWidth', 2)
 xlabel('k \cdot D'); ylabel('\Phi(k) / D^2')

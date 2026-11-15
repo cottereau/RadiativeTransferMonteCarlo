@@ -1,23 +1,22 @@
-function out = ValidationXu2021(Npart,Ttau,fsbc,dtsub)
-%VALIDATIONXU2021  Coupled body/Rayleigh multiple-scattering benchmark.
+% ValidationXu2021  Coupled body/Rayleigh multiple-scattering benchmark.
 %
-%   out = ValidationXu2021(Npart,Ttau,fsbc,dtsub) reproduces Figures 2-3 and
+%   Reproduces Figures 2-3 and
 %   Table 1 of Xu, Margerin & Mikesell (2021), GJI 228, 1213-1236 (doi:10.1093/gji/ggab370): a point
 %   source at 1 km depth in a homogeneous halfspace with point density
 %   scatterers, run until the energy ratios between Rayleigh, P, Sv and Sh
 %   waves settle on their equipartition values.
 %
-%     Npart  number of particles          (default 2e5)
-%     Ttau   run length in units of tau_R (default 200)
-%     fsbc   'modeconv' or 'mirror'       (default 'modeconv')
-%     dtsub  propagation sub-step, s      (default 0.1)
-%
 %   Everything is in km and s. See also RAYLEIGHMODEL, TESTRAYLEIGHMODEL.
 
-if nargin < 1 || isempty(Npart), Npart = 2e5;        end
-if nargin < 2 || isempty(Ttau),  Ttau  = 200;        end
-if nargin < 3 || isempty(fsbc),  fsbc  = 'modeconv'; end
-if nargin < 4 || isempty(dtsub), dtsub = 0.1;        end
+close all
+clearvars
+clc
+legendToggle                               % click a legend entry to hide/show it
+
+Npart = 2e5;          % number of particles
+Ttau  = 200;          % run length in units of tau_R
+fsbc  = 'modeconv';   % free-surface condition: 'modeconv' or 'mirror'
+dtsub = 0.1;          % propagation sub-step, s
 
 %% 1. medium and scatterers (Xu et al., Section 4)
 alpha0 = 5.0;       % km/s
@@ -61,23 +60,16 @@ P.mode = ones(Npart,1);
 fprintf('=== Monte Carlo: %g particles, %g s = %.0f tau_R, dt = %g s, %s FSBC ===\n', ...
     Npart,Nt*dtrec,Nt*dtrec/M.tauR,dtsub,fsbc);
 
-ER = zeros(Nt,1);                   % Rayleigh energy over the whole medium
-EZ = zeros(Nt,nbin,3);              % body-wave energy density per 1 km bin
+% radiativeTransfer with the coupled body/Rayleigh engine (RayleighModel),
+% sub-steps of dtsub, recorded every dtrec by the observer
 tic
-for it = 1:Nt
-    for is = 1:nsub
-        P = propagateParticleRayleigh(M,P,dtsub,fsbc);
-    end
-    isR = P.mode == 4;
-    ER(it) = sum(isR)/Npart;
-    ib = floor(P.x(:,3))+1;
-    ok = ~isR & ib >= 1 & ib <= nbin;
-    EZ(it,:,:) = reshape(accumarray([ib(ok) P.mode(ok)],1,[nbin 3]),1,nbin,3)/Npart;
-    if mod(it,max(1,round(Nt/10))) == 0
-        fprintf('  t = %6.0f s (%3.0f%%)  E_R = %.4f  elapsed %.0f s\n', ...
-            it*dtrec,100*it/Nt,ER(it),toc);
-    end
-end
+observation = struct('time', (0:Nt)*dtrec, 'observer', @(Q,~) xuObserver(Q, nbin));
+obs = radiativeTransfer(struct('dimension',3), struct('type','particles','particles',P), M, ...
+    observation, struct('maxStep', dtsub, 'fsbc', fsbc));
+fprintf('  run time %.0f s\n', toc);
+O  = obs.observed(2:end,:);                  % per-particle sums / Npart, t = dtrec ... Nt*dtrec
+ER = O(:,1);                                 % Rayleigh energy over the whole medium
+EZ = reshape(O(:,2:end), Nt, nbin, 3);       % body-wave energy density per 1 km bin
 
 %% 3. equipartition ratios
 t    = (1:Nt).'*dtrec;
@@ -130,4 +122,12 @@ if ~usejava('desktop')
     exportgraphics(f2,'ValidationXu2021_depth.png','Resolution',150);
     fprintf('figures written to ValidationXu2021_*.png\n');
 end
+
+% -------------------------------------------------------------------------
+function o = xuObserver(P, nbin)
+% Rayleigh particle count and body-wave counts per 1 km depth bin and mode.
+isR = P.mode == 4;
+ib  = floor(P.x(:,3))+1;
+ok  = ~isR & ib >= 1 & ib <= nbin;
+o = [sum(isR), reshape(accumarray([ib(ok) P.mode(ok)],1,[nbin 3]),1,[])];
 end
