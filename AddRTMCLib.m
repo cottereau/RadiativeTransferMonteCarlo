@@ -1,4 +1,4 @@
-function AddRTMCLib(baseFolder, saveIt)
+function AddRTMCLib(baseFolder, saveIt, isSubfolder)
 % AddRTMCLib  Add the library and all its subfolders to the MATLAB path.
 %   AddRTMCLib                 repository of this file, path saved (savepath)
 %   AddRTMCLib(folder)         given folder, path saved
@@ -18,12 +18,15 @@ addpath(baseFolder);
 addingfolders = dir( baseFolder );
 for folderid = 3 : size( addingfolders, 1 )
     if addingfolders(folderid).isdir
-        if addingfolders(folderid).name(1) == '.' || addingfolders(folderid).name(1) == '+' || addingfolders(folderid).name(1) == '@'
+        if addingfolders(folderid).name(1) == '.' || addingfolders(folderid).name(1) == '+' || addingfolders(folderid).name(1) == '@' || strcmp(addingfolders(folderid).name, 'private')
             %.gitignore and .git folder
         else
-            AddRTMCLib([ baseFolder, filesep, addingfolders(folderid).name], false)
+            AddRTMCLib([ baseFolder, filesep, addingfolders(folderid).name], false, true)
         end
     end
+end
+if nargin < 3
+    legendToggle   % legends become clickable (hide/show lines)
 end
 if saveIt
     savepath
