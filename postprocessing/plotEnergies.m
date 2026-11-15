@@ -64,12 +64,12 @@ end
 % plot total energy and equipartition
 if isfield(type,'checkEnergy') && type.checkEnergy
     Etot = sum(obs.energy,3);
-    figure; plot(obs.t,Etot,'r-x');
+    figure; plot(obs.t,Etot,'k-x');
     if ~obs.acoustics
         hold on
-        plot(obs.t,obs.energy(:,1)/obs.energy(:,2),'b-')
+        plot(obs.t,obs.energy(:,1)/obs.energy(:,2),'r-')
         eq = (material.vs/material.vp)^(obs.d)/(obs.d-1);
-        hold on; plot(obs.t([1 end]),eq*[1 1],'k--')
+        hold on; plot(obs.t([1 end]),eq*[1 1],'--','Color',[0 0.6 0.85])
         legend('Total energy','P/S energy ratio','equipartition ratio (theory)')
     else
         legend('Total energy')
@@ -451,8 +451,8 @@ for i2 = 1:Ns
     % loop on time
     for i1=1:Nt
         if i1==1; figure; lappend = false; else; clf; lappend = true; end
-        polarplot(psi2pi,Ei(:,i1,i2,1),'b');
-        hold on; polarplot(psi2pi,Ec(:,i1,i2,1),'b--');
+        polarplot(psi2pi,Ei(:,i1,i2,1),'k');
+        hold on; polarplot(psi2pi,Ec(:,i1,i2,1),'k--');
         if ~obs.acoustics
             polarplot(psi2pi,Ei(:,i1,i2,2),'r');
             polarplot(psi2pi,Ec(:,i1,i2,2),'r--');
