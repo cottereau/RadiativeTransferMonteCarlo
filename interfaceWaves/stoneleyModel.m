@@ -123,8 +123,8 @@ elseif isnumeric(het2)
 end
 het1 = withLameDefaults(het1);
 het2 = withLameDefaults(het2);
-validateHeterogeneity(het1, 'het1');
-validateHeterogeneity(het2, 'het2');
+validateHeterogeneity(het1, 'het1', 'stoneleyModel');
+validateHeterogeneity(het2, 'het2', 'stoneleyModel');
 
 e2_1 = het1.V^2 * het1.drho^2;
 e2_2 = het2.V^2 * het2.drho^2;
@@ -479,67 +479,17 @@ function M = emptyStoneleyResult()
         'message', '');
 end
 
-function W = elasticEnergyDensity(ux, uz, dux_dz, duz_dz, k, rho, vp, vs, w)
-    % Time-averaged energy density for a 2-D plane-strain elastic phasor.
-    mu = rho * vs^2;
-    lambda = rho * vp^2 - 2 * mu;
-    exx = @(z) 1i * k * ux(z);
-    ezz = @(z) duz_dz(z);
-    exz = @(z) 0.5 * (1i * k * uz(z) + dux_dz(z));
-    K = @(z) 0.25 * rho * w^2 * (abs(ux(z)).^2 + abs(uz(z)).^2);
-    U = @(z) 0.25 * lambda * abs(exx(z) + ezz(z)).^2 + ...
-             0.5 * mu * (abs(exx(z)).^2 + abs(ezz(z)).^2 + 2 * abs(exz(z)).^2);
-    W = @(z) K(z) + U(z);
-end
-
 function validateStoneleyInputs(vp1, vs1, rho1, vp2, vs2, rho2, freq)
-    validatePositiveScalar(vp1, 'vp1');
-    validatePositiveScalar(vs1, 'vs1');
-    validatePositiveScalar(rho1, 'rho1');
-    validatePositiveScalar(vp2, 'vp2');
-    validatePositiveScalar(vs2, 'vs2');
-    validatePositiveScalar(rho2, 'rho2');
-    validatePositiveScalar(freq, 'freq');
+    validatePositiveScalar(vp1, 'vp1', 'stoneleyModel');
+    validatePositiveScalar(vs1, 'vs1', 'stoneleyModel');
+    validatePositiveScalar(rho1, 'rho1', 'stoneleyModel');
+    validatePositiveScalar(vp2, 'vp2', 'stoneleyModel');
+    validatePositiveScalar(vs2, 'vs2', 'stoneleyModel');
+    validatePositiveScalar(rho2, 'rho2', 'stoneleyModel');
+    validatePositiveScalar(freq, 'freq', 'stoneleyModel');
     if vp1 <= vs1 || vp2 <= vs2
         error('stoneleyModel:InvalidInput', ...
             'Each isotropic elastic solid must satisfy vp > vs.');
     end
 end
 
-function het = withLameDefaults(het)
-    % Optional, default zero: every existing caller keeps its cross sections.
-    if ~isfield(het, 'dlam') || isempty(het.dlam), het.dlam = 0; end
-    if ~isfield(het, 'dmu')  || isempty(het.dmu),  het.dmu  = 0; end
-end
-
-function validateHeterogeneity(het, name)
-    if ~isstruct(het) || ~isscalar(het) || ~all(isfield(het, {'V', 'drho', 'n'}))
-        error('stoneleyModel:InvalidHeterogeneity', ...
-            '%s must be a scalar struct with fields V, drho, and n.', name);
-    end
-    validateNonnegativeScalar(het.V, [name '.V']);
-    validateFiniteRealScalar(het.drho, [name '.drho']);
-    validateNonnegativeScalar(het.n, [name '.n']);
-    validateFiniteRealScalar(het.dlam, [name '.dlam']);
-    validateFiniteRealScalar(het.dmu,  [name '.dmu']);
-end
-
-function validatePositiveScalar(value, name)
-    validateFiniteRealScalar(value, name);
-    if value <= 0
-        error('stoneleyModel:InvalidInput', '%s must be a positive finite real scalar.', name);
-    end
-end
-
-function validateNonnegativeScalar(value, name)
-    validateFiniteRealScalar(value, name);
-    if value < 0
-        error('stoneleyModel:InvalidInput', '%s must be a non-negative finite real scalar.', name);
-    end
-end
-
-function validateFiniteRealScalar(value, name)
-    if ~isnumeric(value) || ~isscalar(value) || ~isreal(value) || ~isfinite(value)
-        error('stoneleyModel:InvalidInput', '%s must be a finite real scalar.', name);
-    end
-end

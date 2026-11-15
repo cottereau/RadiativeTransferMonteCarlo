@@ -115,8 +115,8 @@ elseif isnumeric(het_f)
 end
 het_s = withLameDefaults(het_s);
 het_f = withLameDefaults(het_f);
-validateHeterogeneity(het_s, 'het_s');
-validateHeterogeneity(het_f, 'het_f');
+validateHeterogeneity(het_s, 'het_s', 'scholteModel');
+validateHeterogeneity(het_f, 'het_f', 'scholteModel');
 
 e2_s = het_s.V^2 * het_s.drho^2;
 e2_f = het_f.V^2 * het_f.drho^2;
@@ -529,66 +529,15 @@ function c_grid = scholteRootGrid(c_min, c_max, c_limit)
     c_grid = c_limit * q;
 end
 
-function W = elasticEnergyDensity(ux, uz, dux_dz, duz_dz, k, rho, vp, vs, w)
-    % Time-averaged energy density for a 2-D plane-strain elastic phasor.
-    mu = rho * vs^2;
-    lambda = rho * vp^2 - 2 * mu;
-    exx = @(z) 1i * k * ux(z);
-    ezz = @(z) duz_dz(z);
-    exz = @(z) 0.5 * (1i * k * uz(z) + dux_dz(z));
-    K = @(z) 0.25 * rho * w^2 * (abs(ux(z)).^2 + abs(uz(z)).^2);
-    U = @(z) 0.25 * lambda * abs(exx(z) + ezz(z)).^2 + ...
-             0.5 * mu * (abs(exx(z)).^2 + abs(ezz(z)).^2 + 2 * abs(exz(z)).^2);
-    W = @(z) K(z) + U(z);
-end
-
 function validateScholteInputs(vp_s, vs_s, rho_s, vf, rho_f, freq)
-    validatePositiveScalar(vp_s, 'vp_s');
-    validatePositiveScalar(vs_s, 'vs_s');
-    validatePositiveScalar(rho_s, 'rho_s');
-    validatePositiveScalar(vf, 'vf');
-    validateNonnegativeScalar(rho_f, 'rho_f');
-    validatePositiveScalar(freq, 'freq');
+    validatePositiveScalar(vp_s, 'vp_s', 'scholteModel');
+    validatePositiveScalar(vs_s, 'vs_s', 'scholteModel');
+    validatePositiveScalar(rho_s, 'rho_s', 'scholteModel');
+    validatePositiveScalar(vf, 'vf', 'scholteModel');
+    validateNonnegativeScalar(rho_f, 'rho_f', 'scholteModel');
+    validatePositiveScalar(freq, 'freq', 'scholteModel');
     if vp_s <= vs_s
         error('scholteModel:InvalidInput', 'vp_s must be greater than vs_s for an isotropic elastic solid.');
     end
 end
 
-function het = withLameDefaults(het)
-    % Lame perturbations are optional and default to zero, so every existing
-    % caller keeps exactly the cross sections it had.
-    if ~isfield(het, 'dlam') || isempty(het.dlam), het.dlam = 0; end
-    if ~isfield(het, 'dmu')  || isempty(het.dmu),  het.dmu  = 0; end
-end
-
-function validateHeterogeneity(het, name)
-    if ~isstruct(het) || ~isscalar(het) || ~all(isfield(het, {'V', 'drho', 'n'}))
-        error('scholteModel:InvalidHeterogeneity', ...
-            '%s must be a scalar struct with fields V, drho, and n.', name);
-    end
-    validateNonnegativeScalar(het.V, [name '.V']);
-    validateFiniteRealScalar(het.drho, [name '.drho']);
-    validateNonnegativeScalar(het.n, [name '.n']);
-    validateFiniteRealScalar(het.dlam, [name '.dlam']);
-    validateFiniteRealScalar(het.dmu,  [name '.dmu']);
-end
-
-function validatePositiveScalar(value, name)
-    validateFiniteRealScalar(value, name);
-    if value <= 0
-        error('scholteModel:InvalidInput', '%s must be a positive finite real scalar.', name);
-    end
-end
-
-function validateNonnegativeScalar(value, name)
-    validateFiniteRealScalar(value, name);
-    if value < 0
-        error('scholteModel:InvalidInput', '%s must be a non-negative finite real scalar.', name);
-    end
-end
-
-function validateFiniteRealScalar(value, name)
-    if ~isnumeric(value) || ~isscalar(value) || ~isreal(value) || ~isfinite(value)
-        error('scholteModel:InvalidInput', '%s must be a finite real scalar.', name);
-    end
-end
