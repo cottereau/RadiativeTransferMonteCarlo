@@ -9,16 +9,16 @@ function kernel = elasticPolarizedKernels(mat,n,m,incident,outgoing)
 % Coefficients and PSD convention match MaterialClass.calcSigmaIsotropic.
 if ~isa(mat,'MaterialClass') || ~isequal(mat.acoustics,false) || mat.d~=3 || ...
         ~strcmp(mat.scatteringModel,'parameterFluctuations') || ~strcmp(mat.correlationStructure,'isotropic') || ~isa(mat.Phi,'function_handle')
-    error('Fonte:PolarizedMaterial','A 3D isotropic elastic Born material with Phi is required.');
+    error('Source:PolarizedMaterial','A 3D isotropic elastic Born material with Phi is required.');
 end
 validateattributes(n,{'numeric'},{'real','finite','numel',3});
 validateattributes(m,{'numeric'},{'real','finite','numel',3});
 n=double(n(:)); m=double(m(:));
 if abs(norm(n)-1)>1e-10 || abs(norm(m)-1)>1e-10
-    error('Fonte:PolarizedDirections','Directions must be unit vectors.');
+    error('Source:PolarizedDirections','Directions must be unit vectors.');
 end
 if ~any(strcmp(incident,{'P','S'})) || ~any(strcmp(outgoing,{'P','S'}))
-    error('Fonte:PolarizedModes','Modes must be P or S.');
+    error('Source:PolarizedModes','Modes must be P or S.');
 end
 validateattributes(mat.vp,{'numeric'},{'real','finite','scalar','positive'});
 validateattributes(mat.vs,{'numeric'},{'real','finite','scalar','positive'});
@@ -26,13 +26,13 @@ validateattributes(mat.Frequency,{'numeric'},{'real','finite','scalar','positive
 validateattributes(mat.CorrelationLength,{'numeric'},{'real','finite','scalar','positive'});
 cv=double(mat.coefficients_of_variation(:)); corr=double(mat.correlation_coefficients(:));
 if numel(cv)~=3 || numel(corr)~=3 || any(~isfinite([cv;corr])) || any(cv<0)
-    error('Fonte:PolarizedCovariance','Need three finite nonnegative CVs and three correlations.');
+    error('Source:PolarizedCovariance','Need three finite nonnegative CVs and three correlations.');
 end
 R=[1 corr(1) corr(2);corr(1) 1 corr(3);corr(2) corr(3) 1];
 C=(cv*cv').*R; C=(C+C')/2;
 [U,D]=eig(C); eigval=diag(D);
 if min(eigval)<-1e-12*max(1,max(eigval))
-    error('Fonte:PolarizedCovariance','Fluctuation covariance is not positive semidefinite.');
+    error('Source:PolarizedCovariance','Fluctuation covariance is not positive semidefinite.');
 end
 mix=U*diag(sqrt(max(eigval,0)));
 Kratio=double(mat.vp)/double(mat.vs); c=n'*m;
@@ -43,7 +43,7 @@ if strcmp(outgoing,'P'), zo=zp; else, zo=zs; end
 q=sqrt(max(0,zi^2+zo^2-2*zi*zo*c));
 phi=mat.Phi(q);
 if ~isscalar(phi) || ~isreal(phi) || ~isfinite(phi) || phi<0
-    error('Fonte:PolarizedPSD','Phi must be a finite nonnegative real spectral density.');
+    error('Source:PolarizedPSD','Phi must be a finite nonnegative real spectral density.');
 end
 if strcmp(incident,'P'), Bin=n; else, Bin=transverseBasis(n); end
 if strcmp(outgoing,'P'), Bout=m; else, Bout=transverseBasis(m); end

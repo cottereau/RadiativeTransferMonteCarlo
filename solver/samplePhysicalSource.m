@@ -15,7 +15,7 @@ if strcmp(kind,'moment_tensor')
     D = deviator;
     ds = max(abs(D(:)));
     if ds == 0 && strcmp(opts.launchMode,'s')
-        error('Fonte:AbsentMode', 'An isotropic moment tensor emits no S energy.');
+        error('Source:AbsentMode', 'An isotropic moment tensor emits no S energy.');
     end
     if ds > 0, D = D/ds; end
 else
@@ -48,7 +48,7 @@ else
     bound = norm(mechanism,2)^2;
 end
 if ~(isfinite(bound) && bound > 0)
-    error('Fonte:AbsentMode', 'Cannot sample a zero or invalid radiation pattern.');
+    error('Source:AbsentMode', 'Cannot sample a zero or invalid radiation pattern.');
 end
 done = 0; attempts = 0;
 % Physical quadratic patterns have acceptance bounded away from zero after
@@ -57,7 +57,7 @@ limit = 200*max(N,10);
 while done < N
     batch = min([10000, 6*(N-done), limit-attempts]);
     if batch <= 0
-        error('Fonte:SamplingFailed', 'Radiation sampler exhausted its candidate budget.');
+        error('Source:SamplingFailed', 'Radiation sampler exhausted its candidate budget.');
     end
     attempts = attempts+batch;
     z = 2*rand(batch,1)-1; phi = 2*pi*rand(batch,1);

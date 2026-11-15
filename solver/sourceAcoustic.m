@@ -9,7 +9,7 @@ function src = sourceAcoustic(Q, F, c, rho, opts)
 if nargin < 5, opts = struct; end
 opts = physicalSourceOptions(c,[],rho,opts);
 if strcmp(opts.launchMode,'s')
-    error('Fonte:AbsentMode', 'An acoustic source emits no S energy.');
+    error('Source:AbsentMode', 'An acoustic source emits no S energy.');
 end
 validateattributes(Q, {'numeric'}, {'real','finite','scalar'});
 if isempty(F), F = [0 0 0]; end
@@ -17,7 +17,7 @@ validateattributes(F, {'numeric'}, {'real','finite','vector','numel',3});
 Q = double(Q); F = double(F(:)'); c = double(c); rho = double(rho);
 a = rho*c*Q;                       % monopole amplitude in force units (N)
 scale = max(abs([a F]));
-if scale == 0, error('Fonte:ZeroMechanism', 'Acoustic source must be nonzero.'); end
+if scale == 0, error('Source:ZeroMechanism', 'Acoustic source must be nonzero.'); end
 src = struct('type','acoustic','Q',Q,'F',F,'c',c,'rho',rho, ...
     'position',opts.position,'lambda',opts.lambda, ...
     'numberParticles',opts.numberParticles,'launchMode',opts.launchMode, ...

@@ -15,12 +15,12 @@ function out = radiativeTransferBroadband(geometry,spectrum,materialFactory,obse
 % The lumped energies are out.responseBands; the source spectrum is still
 % integrated on the fine grid, the response is smooth in omega.
 if nargin<5, opts=struct; end
-if ~isstruct(opts) || ~isscalar(opts), error('Fonte:BroadbandOptions','Options must be a scalar structure.'); end
+if ~isstruct(opts) || ~isscalar(opts), error('Source:BroadbandOptions','Options must be a scalar structure.'); end
 defaults=struct('bands',[],'bandOptions',struct,'solverOptions',struct, ...
     'seed',1704,'batches',1,'maxRuns',8,'maxTotalParticles',100, ...
     'keepBandResponses',false,'responseFrequencies',[]);
 names=fieldnames(defaults);
-if any(~ismember(fieldnames(opts),names)), error('Fonte:BroadbandOptions','Unknown broadband option.'); end
+if any(~ismember(fieldnames(opts),names)), error('Source:BroadbandOptions','Unknown broadband option.'); end
 for k=1:numel(names)
     if ~isfield(opts,names{k}), opts.(names{k})=defaults.(names{k}); end
 end
@@ -29,12 +29,12 @@ validateattributes(opts.batches,{'numeric'},{'real','finite','scalar','integer',
 validateattributes(opts.maxRuns,{'numeric'},{'real','finite','scalar','integer','positive'});
 validateattributes(opts.maxTotalParticles,{'numeric'},{'real','finite','scalar','integer','positive'});
 if ~isscalar(opts.keepBandResponses) || ~islogical(opts.keepBandResponses)
-    error('Fonte:BroadbandOptions','keepBandResponses must be logical.');
+    error('Source:BroadbandOptions','keepBandResponses must be logical.');
 end
 if ~isa(materialFactory,'function_handle') || ~isstruct(spectrum) || ...
         ~isfield(spectrum,'source') || ~isfield(spectrum,'P') || ...
         ~isfield(spectrum,'S') || ~isfield(spectrum,'eventTime')
-    error('Fonte:BroadbandInput','Use a physical source spectrum and material factory.');
+    error('Source:BroadbandInput','Use a physical source spectrum and material factory.');
 end
 if isempty(opts.bands)
     bands=sourceFrequencyBands(spectrum,opts.bandOptions);
@@ -43,7 +43,7 @@ else
 end
 required={'omega','frequencyHz','weightOmega','energyP','energyS','eventTime'};
 if ~isstruct(bands) || ~isscalar(bands) || ~all(isfield(bands,required))
-    error('Fonte:InvalidBands','Bands need nodes, weights, modal energies and event time.');
+    error('Source:InvalidBands','Bands need nodes, weights, modal energies and event time.');
 end
 omega=double(bands.omega(:)); frequency=double(bands.frequencyHz(:));
 weight=double(bands.weightOmega(:)); p=double(bands.energyP(:)); s=double(bands.energyS(:));
@@ -53,18 +53,18 @@ if n<1 || any([numel(frequency) numel(weight) numel(p) numel(s)]~=n) || ...
         any(omega<=0) || any(weight<=0) || any(p<0) || any(s<0) || ...
         any(diff(omega)<=0) || any(abs(frequency-omega/(2*pi))>1e-12*frequency) || ...
         bands.eventTime~=spectrum.eventTime
-    error('Fonte:InvalidBands','Invalid positive-frequency quadrature or event time.');
+    error('Source:InvalidBands','Invalid positive-frequency quadrature or event time.');
 end
 expectedP=weight.*spectrum.P(omega); expectedS=weight.*spectrum.S(omega);
 if any(abs(p-expectedP)>1e-9*max(expectedP,realmin)) || ...
         any(abs(s-expectedS)>1e-9*max(expectedS,realmin))
-    error('Fonte:InvalidBands','Band energies do not match this source spectrum.');
+    error('Source:InvalidBands','Band energies do not match this source spectrum.');
 end
 responseBands=bands;
 if ~isempty(opts.responseFrequencies)
     validateattributes(opts.responseFrequencies,{'numeric'},{'real','finite','positive','vector'});
     node=2*pi*double(opts.responseFrequencies(:));
-    if any(diff(node)<=0), error('Fonte:BroadbandOptions','responseFrequencies must increase strictly.'); end
+    if any(diff(node)<=0), error('Source:BroadbandOptions','responseFrequencies must increase strictly.'); end
     L=hatWeights(omega,node);
     p=L'*p; s=L'*s; omega=node; frequency=node/(2*pi); n=numel(node);
     responseBands=struct('omega',omega,'frequencyHz',frequency,'energyP',p,'energyS',s, ...
@@ -73,20 +73,20 @@ end
 src=spectrum.source;
 if ~isfield(src,'numberParticles') || ~isfield(src,'type') || ...
         ~any(strcmp(src.type,{'point_force','moment_tensor','acoustic'}))
-    error('Fonte:BroadbandInput','Spectrum needs a physical source with numberParticles.');
+    error('Source:BroadbandInput','Spectrum needs a physical source with numberParticles.');
 end
 acoustic=strcmp(src.type,'acoustic');
 validateattributes(src.numberParticles,{'numeric'},{'real','finite','scalar','integer','positive'});
 if ~isstruct(opts.solverOptions) || ~isscalar(opts.solverOptions) || ...
         isfield(opts.solverOptions,'eventTime')
-    error('Fonte:BroadbandOptions','solverOptions must be a struct; eventTime comes from the spectrum.');
+    error('Source:BroadbandOptions','solverOptions must be a struct; eventTime comes from the spectrum.');
 end
 solverOptions=opts.solverOptions; solverOptions.eventTime=bands.eventTime;
 active=[p>0 s>0]; activeBands=any(active,2);
 runCount=nnz(active)*opts.batches;
-if runCount==0, error('Fonte:ZeroBandEnergy','No positive-energy channels.'); end
+if runCount==0, error('Source:ZeroBandEnergy','No positive-energy channels.'); end
 if runCount>opts.maxRuns || runCount*double(src.numberParticles)>opts.maxTotalParticles
-    error('Fonte:BroadbandBudget','Requested %d runs and %g particles exceed the explicit work budget.', ...
+    error('Source:BroadbandBudget','Requested %d runs and %g particles exceed the explicit work budget.', ...
         runCount,runCount*double(src.numberParticles));
 end
 oldRng=rng; cleanup=onCleanup(@()rng(oldRng)); %#ok<NASGU>
@@ -101,14 +101,14 @@ for j=1:n
             isempty(material.Frequency) || ~isscalar(material.Frequency) || ...
             abs(double(material.Frequency)-frequency(j))>1e-12*frequency(j) || ...
             (~isempty(priorMaterial) && material==priorMaterial)
-        error('Fonte:MaterialFactory','Factory must return a fresh material at the requested frequency.');
+        error('Source:MaterialFactory','Factory must return a fresh material at the requested frequency.');
     end
     if acoustic
         if ~isequal(material.acoustics,true) || ...
                 ~isnumeric(material.v) || ~isscalar(material.v) || ...
                 abs(material.v-src.c)>1e-12*src.c || ...
                 (~isempty(material.rho) && abs(material.rho-src.rho)>1e-12*src.rho)
-            error('Fonte:MaterialMismatch','Each material must be acoustic and match the source c and rho.');
+            error('Source:MaterialMismatch','Each material must be acoustic and match the source c and rho.');
         end
     elseif ~isequal(material.acoustics,false) || ...
             ~isnumeric(material.vp) || ~isscalar(material.vp) || ...
@@ -116,7 +116,7 @@ for j=1:n
             ~isnumeric(material.rho) || ~isscalar(material.rho) || ...
             any(abs([material.vp material.vs material.rho]-[src.vp src.vs src.rho]) > ...
             1e-12*[src.vp src.vs src.rho])
-        error('Fonte:MaterialMismatch','Each material must match the source background vp, vs and rho.');
+        error('Source:MaterialMismatch','Each material must match the source background vp, vs and rho.');
     end
     priorMaterial=material;
     meta(j).frequencyHz=frequency(j); meta(j).omega=omega(j);
@@ -162,7 +162,7 @@ for j=1:n
     else
         if ~isequal(part.t,out.t) || ~isequal(part.cellMeasure,out.cellMeasure) || ...
                 ~isequal(size(part.energyDensity),size(out.energyDensity))
-            error('Fonte:ResponseMismatch','Band responses have different observation grids.');
+            error('Source:ResponseMismatch','Band responses have different observation grids.');
         end
         out.energyDensity=out.energyDensity+part.energyDensity;
         out.energy=out.energy+part.energy;

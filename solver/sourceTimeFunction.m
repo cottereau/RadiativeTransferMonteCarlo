@@ -13,7 +13,7 @@ function wave = sourceTimeFunction(kind, parameters)
 % No implicit window, amplitude renormalization, FFT, or toolbox is used.
 if nargin < 2, parameters = struct; end
 if ~isstruct(parameters) || ~isscalar(parameters)
-    error('Fonte:InvalidWaveform','Waveform parameters must be a scalar structure.');
+    error('Source:InvalidWaveform','Waveform parameters must be a scalar structure.');
 end
 kind = validatestring(kind,{'ricker','ormsby','toneburst','sampled'});
 switch kind
@@ -23,7 +23,7 @@ switch kind
     case 'sampled', allowed = {'time','values','delay'};
 end
 if any(~ismember(fieldnames(parameters),allowed))
-    error('Fonte:InvalidWaveform','Unknown waveform parameter; set physical amplitude in the source mechanism.');
+    error('Source:InvalidWaveform','Unknown waveform parameter; set physical amplitude in the source mechanism.');
 end
 if ~isfield(parameters,'delay'), parameters.delay = 0; end
 validateattributes(parameters.delay,{'numeric'},{'real','finite','scalar'});
@@ -46,10 +46,10 @@ switch kind
         wave.eventTime(:) = delay;
         wave.omegaScale = omega0;
     case 'ormsby'
-        if ~isfield(parameters,'corners'), error('Fonte:InvalidWaveform','Missing corners.'); end
+        if ~isfield(parameters,'corners'), error('Source:InvalidWaveform','Missing corners.'); end
         validateattributes(parameters.corners,{'numeric'},{'real','finite','vector','numel',4,'positive'});
         f = double(parameters.corners(:)');
-        if any(diff(f)<=0), error('Fonte:InvalidWaveform','Ormsby corners must increase strictly.'); end
+        if any(diff(f)<=0), error('Source:InvalidWaveform','Ormsby corners must increase strictly.'); end
         wave.value = @(t) ormsbyDerivative(t,0,f,delay);
         wave.derivative = @(t,m) ormsbyDerivative(t,m,f,delay);
         wave.spectrum = @(omega) ormsbySpectrum(omega,f,delay);
@@ -80,19 +80,19 @@ switch kind
         wave.duration = T;
     case 'sampled'
         if ~isfield(parameters,'time') || ~isfield(parameters,'values')
-            error('Fonte:InvalidWaveform','Sampled waveforms require time and values.');
+            error('Source:InvalidWaveform','Sampled waveforms require time and values.');
         end
         validateattributes(parameters.time,{'numeric'},{'real','finite','vector'});
         validateattributes(parameters.values,{'numeric'},{'real','finite','vector'});
         t = double(parameters.time(:)'); y = double(parameters.values(:)');
         if numel(t)~=numel(y) || numel(t)<3 || any(diff(t)<=0)
-            error('Fonte:InvalidWaveform','Use at least three strictly increasing times with matching values.');
+            error('Source:InvalidWaveform','Use at least three strictly increasing times with matching values.');
         end
         if y(1)~=0 || y(end)~=0 || ~any(y)
-            error('Fonte:InvalidWaveform','Sampled pulses need zero endpoints and nonzero interior values.');
+            error('Source:InvalidWaveform','Sampled pulses need zero endpoints and nonzero interior values.');
         end
         if delay~=0
-            error('Fonte:InvalidWaveform','Sampled times are absolute; shift the time vector instead of using delay.');
+            error('Source:InvalidWaveform','Sampled times are absolute; shift the time vector instead of using delay.');
         end
         % Work relative to the first sample for accurate polynomial evaluation.
         pp = spline(t-t(1),[0 y 0]);
@@ -109,12 +109,12 @@ switch kind
         wave.duration = t(end)-t(1);
 end
 if any(~isfinite(wave.derivativeEnergy)) || any(wave.derivativeEnergy<=0)
-    error('Fonte:InvalidWaveformEnergy','Waveform derivative energies must be finite and positive.');
+    error('Source:InvalidWaveformEnergy','Waveform derivative energies must be finite and positive.');
 end
 end
 
 function value = positiveParameter(p,name)
-if ~isfield(p,name), error('Fonte:InvalidWaveform','Missing %s.',name); end
+if ~isfield(p,name), error('Source:InvalidWaveform','Missing %s.',name); end
 value = p.(name);
 validateattributes(value,{'numeric'},{'real','finite','scalar','positive'});
 value = double(value);
@@ -210,4 +210,24 @@ for j = 1:pp.pieces
     end
 end
 S = reshape(S,shape);
+end
+
+% -------------------------------------------------------------------------
+function J = sourceExpMoments(z,degree)
+% J(:,k+1) = integral_0^1 u^k exp(i*z*u) du. Stable at z=0.
+z = z(:); J = complex(zeros(numel(z),degree+1));
+small = abs(z)<=2;
+for k = 0:degree
+    term = ones(nnz(small),1); value = term/(k+1);
+    for m = 1:32
+        term = term.*(1i*z(small))/m;
+        value = value+term/(m+k+1);
+    end
+    J(small,k+1) = value;
+end
+a = 1i*z(~small);
+J(~small,1) = expm1(a)./a;
+for k = 1:degree
+    J(~small,k+1) = exp(a)./a-k*J(~small,k)./a;
+end
 end

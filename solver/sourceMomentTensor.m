@@ -27,13 +27,13 @@ if isvector(M) && numel(M) == 4
     M = M0*(nu(:)*d(:).'+d(:)*nu(:).');
 end
 if ~isequal(size(M),[3 3]) || any(~isfinite(M(:)))
-    error('Fonte:InvalidMoment', 'Moment must be a finite 3x3 matrix or four fault parameters.');
+    error('Source:InvalidMoment', 'Moment must be a finite 3x3 matrix or four fault parameters.');
 end
 scale = max(abs(M(:)));
-if scale == 0, error('Fonte:ZeroMechanism', 'Moment tensor must be nonzero.'); end
+if scale == 0, error('Source:ZeroMechanism', 'Moment tensor must be nonzero.'); end
 Q = M/scale;
 if norm(Q-Q.','fro') > 1e-12*norm(Q,'fro')
-    error('Fonte:NonSymmetricMoment', 'Moment tensor must be symmetric.');
+    error('Source:NonSymmetricMoment', 'Moment tensor must be symmetric.');
 end
 M = M/2+M.'/2;
 Q = Q/2+Q.'/2;
@@ -47,7 +47,7 @@ fP = p/(p+CS); fS = CS/(p+CS);
 if ~any(D(:))
     fP = 1; fS = 0;
     if strcmp(opts.launchMode,'s')
-        error('Fonte:AbsentMode', 'An isotropic moment tensor emits no S energy.');
+        error('Source:AbsentMode', 'An isotropic moment tensor emits no S energy.');
     end
 end
 % Removing the isotropic part before transverse projection avoids cancellation.

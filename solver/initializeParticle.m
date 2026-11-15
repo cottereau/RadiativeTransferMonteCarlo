@@ -4,7 +4,7 @@ validateattributes(N, {'numeric'}, ...
     {'real','finite','scalar','integer','nonnegative','<=',flintmax});
 N = double(N);
 if ~isstruct(source) || ~isscalar(source)
-    error('Fonte:InvalidSource', 'Source must be a scalar structure.');
+    error('Source:InvalidSource', 'Source must be a scalar structure.');
 end
 % default source
 if ~isfield(source,'type')
@@ -174,7 +174,7 @@ switch source.type
         perp = cos(theta).*u + sin(theta).*v;
 
     otherwise
-        error('Fonte:UnknownSourceType', 'Unknown source type.');
+        error('Source:UnknownSourceType', 'Unknown source type.');
 end
 
 % Optional half-space folding. A source sitting on a free surface radiates

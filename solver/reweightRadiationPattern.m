@@ -38,7 +38,7 @@ for k = 1:numel(modes)
     if modeFractions(k) == 0, continue; end
     total = sum(R(in));
     if total == 0
-        error('Fonte:ZeroPattern','Radiation pattern has zero weight in a mode with positive fraction.');
+        error('Source:ZeroPattern','Radiation pattern has zero weight in a mode with positive fraction.');
     end
     weights(in) = modeFractions(k)*R(in)/total;
 end

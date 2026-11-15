@@ -6,13 +6,13 @@ validateattributes(rho, {'numeric'}, {'real','finite','scalar','positive'});
 if ~isempty(vs)
     validateattributes(vs, {'numeric'}, {'real','finite','scalar','positive'});
     if double(vp)/double(vs) <= sqrt(4/3)
-        error('Fonte:InvalidMedium', 'Positive bulk modulus requires vp/vs > sqrt(4/3).');
+        error('Source:InvalidMedium', 'Positive bulk modulus requires vp/vs > sqrt(4/3).');
     end
 end
 if ~isstruct(opts) || ~isscalar(opts)
-    error('Fonte:InvalidOptions', 'Source options must be a scalar structure.');
+    error('Source:InvalidOptions', 'Source options must be a scalar structure.');
 end
-defaults = struct('position',[0 0 0], 'lambda',1e-3, ...
+defaults = struct('position',[0 0 0], 'lambda',0, ...   % lambda: position jitter std, off by default
     'numberParticles',1e5, 'launchMode','mixed');
 names = fieldnames(defaults);
 for i = 1:numel(names)
@@ -28,14 +28,14 @@ validateattributes(opts.numberParticles, {'numeric'}, ...
 mode = opts.launchMode;
 if isstring(mode) && isscalar(mode), mode = char(mode); end
 if ~ischar(mode) || ~isrow(mode) || ~any(strcmpi(mode, {'P','S','mixed'}))
-    error('Fonte:InvalidLaunchMode', 'launchMode must be P, S, or mixed.');
+    error('Source:InvalidLaunchMode', 'launchMode must be P, S, or mixed.');
 end
 opts.launchMode = lower(mode);
 opts.position = double(opts.position(:)');
 opts.lambda = double(opts.lambda);
 opts.numberParticles = double(opts.numberParticles);
 if isfield(opts,'halfspace') && ~isempty(opts.halfspace)
-    error('Fonte:UnsupportedHalfspace', ...
+    error('Source:UnsupportedHalfspace', ...
         'Bulk physical sources do not implement half-space radiation.');
 end
 end

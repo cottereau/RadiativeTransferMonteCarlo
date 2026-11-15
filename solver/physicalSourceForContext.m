@@ -2,11 +2,11 @@ function src = physicalSourceForContext(source, d, acoustics, material)
 % Rebuild from public fields so edited options never use a stale closure.
 if strcmp(source.type,'acoustic')
     if d ~= 3 || ~acoustics
-        error('Fonte:UnsupportedGeometry', 'Acoustic sources require 3D acoustics.');
+        error('Source:UnsupportedGeometry', 'Acoustic sources require 3D acoustics.');
     end
     for key = {'Q','c','rho'}
         if ~isfield(source,key{1}) || isempty(source.(key{1}))
-            error('Fonte:MissingSourceField', 'Physical source requires %s.',key{1});
+            error('Source:MissingSourceField', 'Physical source requires %s.',key{1});
         end
     end
     if ~isfield(source,'F'), source.F = []; end
@@ -17,14 +17,14 @@ if strcmp(source.type,'acoustic')
     return
 end
 if d ~= 3 || acoustics
-    error('Fonte:UnsupportedGeometry', 'Physical force/moment sources require 3D elasticity.');
+    error('Source:UnsupportedGeometry', 'Physical force/moment sources require 3D elasticity.');
 end
 required = {'vp','vs','rho'};
 if strcmp(source.type,'point_force'), required{end+1} = 'F';
 else, required{end+1} = 'M'; end
 for i = 1:numel(required)
     if ~isfield(source,required{i}) || isempty(source.(required{i}))
-        error('Fonte:MissingSourceField', 'Physical source requires %s.',required{i});
+        error('Source:MissingSourceField', 'Physical source requires %s.',required{i});
     end
 end
 if strcmp(source.type,'point_force')
@@ -46,6 +46,6 @@ end
 function checkMaterial(sourceValue,value,key)
 validateattributes(value,{'numeric'},{'real','finite','scalar','positive'});
 if abs(sourceValue-value) > 1e-10*max(abs(sourceValue),abs(value))
-    error('Fonte:MaterialMismatch', 'Source %s differs from the transport material.',key);
+    error('Source:MaterialMismatch', 'Source %s differs from the transport material.',key);
 end
 end

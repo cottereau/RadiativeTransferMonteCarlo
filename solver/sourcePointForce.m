@@ -11,7 +11,7 @@ opts = physicalSourceOptions(vp,vs,rho,opts);
 validateattributes(F, {'numeric'}, {'real','finite','vector','numel',3});
 F = double(F(:)');
 scale = max(abs(F));
-if scale == 0, error('Fonte:ZeroMechanism', 'Point force must be nonzero.'); end
+if scale == 0, error('Source:ZeroMechanism', 'Point force must be nonzero.'); end
 fhat = F/scale;
 fhat = fhat/norm(fhat);
 % Scale by vs^3: avoids overflow from (vp/vs)^3 in the fractions.

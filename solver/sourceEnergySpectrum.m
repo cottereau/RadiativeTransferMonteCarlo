@@ -7,7 +7,7 @@ function spectrum = sourceEnergySpectrum(source,wave)
 % Acoustic sources (sourceAcoustic) return their single mode in .P, .S = 0.
 if ~isstruct(source) || ~isscalar(source) || ~isfield(source,'type') || ...
         ~any(strcmp(source.type,{'point_force','moment_tensor','acoustic'}))
-    error('Fonte:InvalidSource','Physical energy requires a force, moment or acoustic source.');
+    error('Source:InvalidSource','Physical energy requires a force, moment or acoustic source.');
 end
 source.launchMode = 'mixed';
 src = physicalSourceForContext(source,3,strcmp(source.type,'acoustic'));
@@ -15,7 +15,7 @@ required = {'spectrum','derivativeEnergy','eventTime','omegaScale', ...
     'supportOmega','breakpointsOmega','duration','kind'};
 if ~isstruct(wave) || ~isscalar(wave) || ~all(isfield(wave,required)) || ...
         ~isa(wave.spectrum,'function_handle')
-    error('Fonte:InvalidWaveform','Use a waveform returned by sourceTimeFunction.');
+    error('Source:InvalidWaveform','Use a waveform returned by sourceTimeFunction.');
 end
 validateattributes(wave.derivativeEnergy,{'numeric'},{'real','finite','positive','numel',2});
 if strcmp(src.type,'point_force')
@@ -40,7 +40,7 @@ end
 logNorm = log(pi)+log(wave.derivativeEnergy(m));
 energy = exp([logP logS]+logNorm);
 if any(~isfinite(energy)) || sum(energy)==0 || ~isfinite(sum(energy))
-    error('Fonte:UnrepresentableEnergy','Physical energy is outside the floating-point range; check source units/amplitude.');
+    error('Source:UnrepresentableEnergy','Physical energy is outside the floating-point range; check source units/amplitude.');
 end
 spectrum = struct('source',src,'waveform',wave,'derivativeOrder',m, ...
     'energy',energy,'totalEnergy',sum(energy),'eventTime',wave.eventTime(m), ...
@@ -61,6 +61,6 @@ density = zeros(size(omega)); active = omega>0 & amplitude>0;
 if isinf(logCoefficient) && logCoefficient<0, return; end
 density(active) = exp(logCoefficient+2*m*log(omega(active))+2*log(amplitude(active)));
 if any(~isfinite(density(:)))
-    error('Fonte:UnrepresentableEnergy','Spectral density exceeds the floating-point range.');
+    error('Source:UnrepresentableEnergy','Spectral density exceeds the floating-point range.');
 end
 end

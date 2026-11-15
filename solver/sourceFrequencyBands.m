@@ -6,11 +6,11 @@ function bands = sourceFrequencyBands(spectrum,opts)
 % maxTailExpansions (6). Errors on budget exhaustion instead of large runs.
 % Convergence here concerns the source spectrum ONLY, not receiver responses.
 if nargin < 2, opts = struct; end
-if ~isstruct(opts) || ~isscalar(opts), error('Fonte:InvalidBands','Options must be a scalar structure.'); end
+if ~isstruct(opts) || ~isscalar(opts), error('Source:InvalidBands','Options must be a scalar structure.'); end
 defaults = struct('tailTolerance',1e-3,'quadratureTolerance',1e-6, ...
     'maxNodes',256,'maxTailExpansions',6);
 names = fieldnames(defaults);
-if any(~ismember(fieldnames(opts),names)), error('Fonte:InvalidBands','Unknown frequency-band option.'); end
+if any(~ismember(fieldnames(opts),names)), error('Source:InvalidBands','Unknown frequency-band option.'); end
 for j = 1:numel(names)
     name = names{j};
     if ~isfield(opts,name), opts.(name) = defaults.(name); end
@@ -20,7 +20,7 @@ validateattributes(opts.quadratureTolerance,{'numeric'},{'real','finite','scalar
 validateattributes(opts.maxNodes,{'numeric'},{'real','finite','scalar','integer','>=',8});
 validateattributes(opts.maxTailExpansions,{'numeric'},{'real','finite','scalar','integer','nonnegative'});
 if ~isstruct(spectrum) || ~isfield(spectrum,'probabilityDensityOmega') || ~isfield(spectrum,'waveform')
-    error('Fonte:InvalidBands','Use a spectrum returned by sourceEnergySpectrum.');
+    error('Source:InvalidBands','Use a spectrum returned by sourceEnergySpectrum.');
 end
 wave = spectrum.waveform; scale = wave.omegaScale;
 compact = isfinite(wave.supportOmega(2));
@@ -39,7 +39,7 @@ for expansion = 0:opts.maxTailExpansions
     [~,~,retained] = integratePanels(panels);
     while true
         if 8*sum(panels)>opts.maxNodes
-            error('Fonte:BandBudget','Source quadrature needs more than maxNodes=%d; relax tolerance or explicitly raise the budget.',opts.maxNodes);
+            error('Source:BandBudget','Source quadrature needs more than maxNodes=%d; relax tolerance or explicitly raise the budget.',opts.maxNodes);
         end
         panels = 2*panels;
         [x,w,fine] = integratePanels(panels);
@@ -48,18 +48,18 @@ for expansion = 0:opts.maxTailExpansions
         if quadratureError<=opts.quadratureTolerance, break; end
     end
     if retained>1+max(4*quadratureError,1e-10)
-        error('Fonte:SpectrumNormalization','Integrated spectrum exceeds the independent total-energy normalization.');
+        error('Source:SpectrumNormalization','Integrated spectrum exceeds the independent total-energy normalization.');
     end
     omitted = max(0,1-retained);
     if compact
         if abs(1-retained)>max(4*quadratureError,opts.quadratureTolerance)
-            error('Fonte:SpectrumNormalization','Compact spectrum disagrees with its total energy.');
+            error('Source:SpectrumNormalization','Compact spectrum disagrees with its total energy.');
         end
         break
     end
     if omitted+quadratureError<=opts.tailTolerance, break; end
     if expansion==opts.maxTailExpansions
-        error('Fonte:TailBudget','Tail tolerance was not reached within maxTailExpansions.');
+        error('Source:TailBudget','Tail tolerance was not reached within maxTailExpansions.');
     end
     bounds(2) = 2*bounds(2);
 end
@@ -80,7 +80,7 @@ bands = struct('omega',omega,'frequencyHz',omega/(2*pi),'weightOmega',weights, .
 
     function [nodes,weights,fraction] = integratePanels(counts)
         if 4*sum(counts)>opts.maxNodes
-            error('Fonte:BandBudget','Resolving this waveform requires more than maxNodes=%d.',opts.maxNodes);
+            error('Source:BandBudget','Resolving this waveform requires more than maxNodes=%d.',opts.maxNodes);
         end
         edges = breaks(1);
         for k = 1:numel(counts)

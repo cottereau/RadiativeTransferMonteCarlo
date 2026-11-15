@@ -11,7 +11,7 @@ function P = propagatePolarizedParticle(mat,P,T)
 % |K_l e|^2/(e'*R*e); the new S polarization is K_l e/|K_l e|.
 % Amplitudes are those of elasticPolarizedKernels, vectorized.
 if isempty(mat.Sigma) || ~isequal(size(mat.Sigma),[2 2]) || isempty(mat.invcdf)
-    error('Fonte:PolarizedMaterial','Prepare the material with MaterialClass.prepareSigma first.');
+    error('Source:PolarizedMaterial','Prepare the material with MaterialClass.prepareSigma first.');
 end
 mix = polarizedKraus(mat);
 T = T+zeros(size(P.t));                         % scalar or per-particle target time

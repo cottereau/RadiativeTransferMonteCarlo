@@ -1,50 +1,33 @@
 function P = propagateParticleMultiMaterial(matArray,geometry,P,T)
-%PROPAGATEPARTICLEMULTIMATERIAL  RTE random walk across several materials.
+%PROPAGATEPARTICLEMULTIMATERIAL  RTE random walk in small time steps, with boundaries and
+%   interfaces between homogeneous regions.
 %
-%   P = propagateParticleMultiMaterial(matArray,geometry,P,T) generalizes
-%   propagateParticleSmallDt.m to a domain built from several homogeneous
-%   regions (matArray{1}, matArray{2}, ...), with the interfaces between
-%   them given genuine Zoeppritz transmission instead of the single-medium
-%   code's solid-air reflection. A particle carries which region it is
-%   currently in as P.matIdx (1-based, into matArray); each sub-step all
-%   particles advance using THEIR OWN region's velocity and mean free
-%   time, and P/SV/SH are reflected or transmitted (with mode conversion
-%   on either branch) according to MaterialInterfaceTwoSolid or (when one
-%   side has vs==0) MaterialInterfaceSolidFluid.
+%   P = propagateParticleMultiMaterial(matArray,geometry,P,T) advances the particles to time T
+%   in a domain built from one or several homogeneous regions (matArray{1}, matArray{2}, ...,
+%   or a single MaterialClass). A particle carries the region it is in as P.matIdx (1-based,
+%   into matArray); each sub-step all particles advance with THEIR OWN region's velocity, mean
+%   free time and intrinsic attenuation (mat.Q at mat.Frequency, absorbed stochastically), and
+%   P/SV/SH are reflected or transmitted (with mode conversion on either branch) according to
+%   MaterialInterfaceTwoSolid or (when one side has vs == 0) MaterialInterfaceSolidFluid.
 %
-%   Interface boundaries are geometry.bnd entries with a .mat = [i j]
-%   field naming the two region indices they separate, and dir == 1, 2 or
-%   3 (a plane normal to x, y or z respectively: layered media, matching
-%   the axis convention propagateParticleSmallDt.m already uses for its
-%   own dir<4 boundaries), dir == 4 (a cylinder: concentric regions, x-y
-%   radius) or dir == 5 (a sphere: concentric shells, full 3D radius --
-%   an Earth-like core/mantle/crust model). A particle whose matIdx is i
-%   or j is tested against it, all others ignore it. Boundary entries
-%   without .mat behave exactly as in the single-material code
-%   (reflective/absorbing against vacuum, using whichever material the
-%   particle currently carries).
+%   geometry.bnd entries: dir == 1, 2 or 3 (a plane normal to x, y or z), dir == 4 (a cylinder,
+%   x-y radius) or dir == 5 (a sphere, full radius). An entry with .mat = [i j] is an interface
+%   between regions i and j (a particle whose matIdx is i or j is tested against it). An entry
+%   without .mat is an outer boundary, .type 'reflective' (default: specular for a fluid,
+%   Zoeppritz against vacuum with mode conversion for a solid, ordinaryBoundaryDecision) or
+%   'absorbing'. A single unbounded material goes through propagateParticleSmallDt instead.
 %
-%   dir == 5 is specific to THIS function: propagateParticleSmallDt.m has
-%   no spherical boundary at all (only dir<4 planes and dir==4 cylindrical
-%   radius), but this function's "ordinary boundary" handling never calls
-%   into it -- it uses its own ordinaryBoundaryDecision (below), a
-%   per-particle-normal generalisation of MaterialInterface.m's P/SV/SH
-%   split kept local to this file, so no upstream change was needed to add
-%   this geometry.
-%
-%   This is intentionally a separate function rather than a rewrite of
-%   propagateParticleSmallDt.m: the validated single-material path stays
-%   untouched.
-%
-%   See also MATERIALINTERFACETWOSOLID, MATERIALINTERFACESOLIDFLUID,
-%   PROPAGATEPARTICLESMALLDT.
+%   See also MATERIALINTERFACETWOSOLID, MATERIALINTERFACESOLIDFLUID, PROPAGATEPARTICLESMALLDT.
+
+if ~iscell(matArray), matArray = {matArray}; end
+if ~isfield(geometry,'bnd'), geometry.bnd = struct('dir', {}, 'val', {}); end
+Nmat = numel(matArray);
 
 T = T - mean(P.t);
 if T <= 0
     return
 end
 
-Nmat = numel(matArray);
 isFluid = cellfun(@(m) m.vs==0, matArray);
 
 % Sub-step, small against every material's own mean free time AND against
@@ -91,6 +74,19 @@ dt = min(dt, T);
 Nt = ceil(T/dt);
 dt = T/Nt;
 
+% intrinsic attenuation of the elastic regions: absorption probability per sub-step
+pKill = zeros(Nmat,2);
+for k = 1:Nmat
+    m = matArray{k};
+    if m.acoustics || isempty(m.Q) || all(isinf(m.Q(:))), continue; end
+    if isempty(m.Frequency)
+        error(['A finite quality factor Q was provided, but mat.Frequency is empty. ', ...
+               'Please define mat.Frequency before using Q-based attenuation.']);
+    end
+    Q = m.Q(:).'; Q = Q([1 end]);                     % [QP QS]
+    pKill(k,:) = 1 - exp(-2*pi*m.Frequency*dt./Q);
+end
+
 % Zoeppritz table caches, one per unordered material pair actually present
 % at an interface: either a two-solid table, or -- when either side has
 % vs==0 -- a solid-incident pair of tables plus a fluid-incident one (see
@@ -134,6 +130,15 @@ end
 
 for i1 = 1:Nt
 
+    alive = P.alive;
+    if ~any(alive), break; end
+
+    % intrinsic attenuation: stochastic absorption
+    for k = find(any(pKill > 0, 2)).'
+        m = alive & P.matIdx==k;
+        kill = m & rand(P.N,1) < reshape(pKill(k, 2 - P.p), [], 1);
+        P.alive(kill) = false;
+    end
     alive = P.alive;
     if ~any(alive), break; end
 
@@ -225,6 +230,7 @@ for i1 = 1:Nt
                     n_idx = nrm(ind,:);
                     dn = sum(P.dir(ind,:).*n_idx,2);
                     P.dir(ind,:) = P.dir(ind,:) - 2*dn.*n_idx;
+                    P.perp(ind,:) = P.perp(ind,:) - 2*sum(P.perp(ind,:).*n_idx,2).*n_idx;   % keep perp orthogonal to dir
                     % same post-reflection nudge as setDirection, and for
                     % the same reason: fold(val)=val is a no-op sitting
                     % exactly on the boundary, so this stops the very next
@@ -304,12 +310,12 @@ for i1 = 1:Nt
         lambda = zeros(P.N,1);
         lambda(p) = dt/mat.meanFreeTime(1);
         if ~isFluid(k), lambda(s) = dt/mat.meanFreeTime(2); end
-        scat = rand(P.N,1) < lambda; % single-event approx, dt << meanFreeTime
+        scat = rand(P.N,1) < -expm1(-lambda); % at least one event in dt (Poisson)
         scat = scat & m;
         Nscat = nnz(scat);
         if Nscat == 0, continue; end
 
-        if P.d == 2 % in-plane: perp only flips side (as propagateParticleSmallDt)
+        if P.d == 2 % in-plane: perp only flips side
             flip = rand(Nscat,1) < 0.5;
             P.perp(scat,:) = (1 - 2*flip).*P.perp(scat,:);
         else
@@ -379,7 +385,7 @@ function nrm = localNormal(P, bnd)
 % side named bnd.mat(1) [or, for an ordinary boundary, from inside the
 % domain] towards bnd.mat(2)/outside. Only meaningful (and only used) at
 % the rows that actually crossed this boundary this sub-step.
-nrm = zeros(P.N,3);
+nrm = zeros(P.N,size(P.x,2));
 if bnd.dir < 4
     nrm(:,bnd.dir) = 1;
 elseif bnd.dir == 4 % radial (cylinder, x-y plane)
@@ -419,12 +425,10 @@ end
 
 % -------------------------------------------------------------------------
 function o = ordinaryBoundaryDecision(mat, RppInterp, RsvsvInterp, P, nrm, ind)
-% Mirrors MaterialInterface.m's P/SV/SH split and Monte Carlo reflection
-% decision (solid against vacuum/air), generalised to a per-particle
-% normal so it also works at a cylindrical (dir==4) ordinary boundary,
-% where MaterialInterface.m's own repmat(n,nP,1) (a single shared normal)
-% does not apply. Same physics, same cached Zoeppritz-vs-air tables
-% (mat.getZoeppritzCached), only the normal's source differs.
+% P/SV/SH split and Monte Carlo reflection decision of a solid against
+% vacuum (traction-free outer boundary), with a per-particle normal so it
+% works on planes, cylinders and spheres alike; Zoeppritz-vs-air tables
+% from mat.getZoeppritzCached.
 pIdx =  P.p  & ind;
 sIdx = ~P.p  & ind;
 

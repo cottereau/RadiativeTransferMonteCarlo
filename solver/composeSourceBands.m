@@ -4,12 +4,12 @@ function out = composeSourceBands(bands,responses)
 % A response is required exactly when its weighted band energy is positive.
 if ~isstruct(bands) || ~isscalar(bands) || ...
         ~all(isfield(bands,{'energyP','energyS','eventTime'}))
-    error('Fonte:InvalidBands','Bands need energyP, energyS and eventTime.');
+    error('Source:InvalidBands','Bands need energyP, energyS and eventTime.');
 end
 p = double(bands.energyP(:)); s = double(bands.energyS(:)); n = numel(p);
 if numel(s)~=n || ~iscell(responses) || ~isequal(size(responses),[n 2]) || ...
         any(~isfinite([p;s])) || any([p;s]<0)
-    error('Fonte:InvalidBands','Band energies and response dimensions are invalid.');
+    error('Source:InvalidBands','Band energies and response dimensions are invalid.');
 end
 validateattributes(bands.eventTime,{'numeric'},{'real','finite','scalar'});
 first = [];
@@ -18,7 +18,7 @@ for j=1:n
         e = [p(j) s(j)];
         r = responses{j,beta};
         if e(beta)==0
-            if ~isempty(r), error('Fonte:UnexpectedResponse','Zero-energy channels must be empty.'); end
+            if ~isempty(r), error('Source:UnexpectedResponse','Zero-energy channels must be empty.'); end
             continue
         end
         if ~isstruct(r) || ~isscalar(r) || ~isfield(r,'unitInjectedEnergy') || ...
@@ -26,15 +26,15 @@ for j=1:n
                 ~isfield(r,'energy') || ~isfield(r,'aliveEnergy') || ...
                 ~isfield(r,'cellMeasure') || ~isfield(r,'t') || ...
                 ~isfield(r,'eventTime') || ~isfield(r,'modeLabels')
-            error('Fonte:InvalidResponse','Each active channel needs a unit-energy observation.');
+            error('Source:InvalidResponse','Each active channel needs a unit-energy observation.');
         end
         if isempty(first), first = r; end
     end
 end
-if isempty(first), error('Fonte:ZeroBandEnergy','No positive-energy channel can be composed.'); end
+if isempty(first), error('Source:ZeroBandEnergy','No positive-energy channel can be composed.'); end
 acoustic = isequal(first.modeLabels,{'A'}) && all(s==0);
 if ~(isequal(first.modeLabels,{'P','S'}) || acoustic) || first.eventTime~=bands.eventTime
-    error('Fonte:ResponseMismatch','Expected elastic P/S (or acoustic) modes at the band event time.');
+    error('Source:ResponseMismatch','Expected elastic P/S (or acoustic) modes at the band event time.');
 end
 out = first;
 out.energyDensity = zeros(size(first.energyDensity));
@@ -50,7 +50,7 @@ for j=1:n
                 ~isequal(r.cellMeasure,first.cellMeasure) || ...
                 ~isequal(r.t,first.t) || ~isequal(r.modeLabels,first.modeLabels) || ...
                 r.eventTime~=bands.eventTime
-            error('Fonte:ResponseMismatch','Unit responses use different grids or event times.');
+            error('Source:ResponseMismatch','Unit responses use different grids or event times.');
         end
         out.energyDensity = out.energyDensity+e(beta)*r.energyDensity;
         out.energy = out.energy+e(beta)*r.energy;
