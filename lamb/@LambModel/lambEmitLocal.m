@@ -14,8 +14,8 @@ function P = lambEmitLocal(M, H, zs, xy, E, psd)
 %   The emitted power pattern of H in the direction with amplitude row a is a H a' (Lamb
 %   tables of the source side, as K1 (initializeParticlesLamb): nodes x 72 azimuth bins, the node's k
 %   sampled in its cell, phi jittered in its bin). With A = A_d (direct) + sum_t A_t (via the
-%   toward wave t) the pattern is split by the COHERENT labels of lambStationarity (validated,
-%   gate G4.8): every cross term half / half between its two waves;
+%   toward wave t) the pattern is split by the COHERENT labels of lambStationarity (validated by
+%   testLambSlabTransport/testLocalRuleStationarity): every cross term half / half between its two waves;
 %     direct                     -> body particle heading away (out cell of that type)
 %     via a propagating t        -> body particle of type t heading toward z = 0 (in cell)
 %     evanescent-via, same medium -> share f(k, z) (loc(m).f) to the out cell, 1 - f to the in

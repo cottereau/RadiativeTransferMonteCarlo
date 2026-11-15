@@ -9,7 +9,7 @@ function P = propagateParticleLamb(M, P, dt)
 %     fluid at rate 2 Im(k_L) per unit length (no scattering of leaky particles);
 %   - optional specular walls M.zMirror = [zTop zBottom].
 %   Scattering (only if lambScatteringModel was applied to M) — local slab transport, rule B,
-%   validated by gates G4.4 (equipartition, 3 interfaces), G4.6 (Xu 2021) and G4.8:
+%   validated by testLambEquipartitionBox (3 interfaces), testLambXu2021 (Xu 2021) and testLambSlabTransport/testLocalRuleStationarity:
 %   - inside the slab |z| < d every body particle scatters where it is, at the local rate of
 %     its cell (type, sense in / out, k, z): its own plane wave plus half of the in x out
 %     interference terms of the diffuse field (tables M.loc, lambLocalTables). Events are drawn
@@ -27,9 +27,9 @@ function P = propagateParticleLamb(M, P, dt)
 %     every step and keeps the particle count near its start.
 %   Stability: at most about one scattering event per particle per step (the |E| spread grows
 %   by ~10 % per event between cancellations); strong scattering needs a smaller dt.
-%   M.dslab = 0: no slab, whole-space scattering everywhere (reference for identical media, G4.3).
+%   M.dslab = 0: no slab, whole-space scattering everywhere (reference for identical media, testLambSlabTransport/testIdenticalMediaSlabOnEqualsOff).
 %
-%   See also LAMBRTEMODEL, LAMBSCATTERINGMODEL, LAMBLOCALTABLES, LAMBEMITLOCAL, LAMBCANCEL,
+%   See also LAMBMODEL, LAMBSCATTERINGMODEL, LAMBLOCALTABLES, LAMBEMITLOCAL, LAMBCANCEL,
 %   INITIALIZEPARTICLESLAMB, OBSERVELAMB.
 %
 %   References:
@@ -197,10 +197,6 @@ function c = speed(med, ty)
 if strcmp(ty, 'P'), c = med.alpha; else, c = med.beta; end
 end
 
-function p = randPerp(d)
-p = cross(d, randn(size(d)), 2);
-p = p./vecnorm(p, 2, 2);
-end
 
 % ==========================================================================================
 % Local slab transport (rule B; tables M.loc from lambLocalTables)
@@ -332,7 +328,7 @@ for g = unique([m, b, sense], 'rows').'
     flat = da < 1e-9*L.dz;                                         % grazing: rate x path
     if any(flat)
         as = a0(sel);  dss = ds(sel);
-        rr = (abs(rateAt(L, g(3), g(2), kk, as)) + flipAt(L, g(3), g(2), kk, as)).*(as <= zc(end));   % no rate beyond the slab
+        rr = (abs(lambSlabRate(L, g(3), g(2), kk, as)) + lambSlabFlip(L, g(3), g(2), kk, as)).*(as <= zc(end));   % no rate beyond the slab
         t(flat) = rr(flat).*dss(flat);
     end
     tau(sel) = t;
@@ -354,12 +350,12 @@ else
     as = a0;
 end
 r = zeros(1, 2);  rf = r;
-for q = find(bq > 0), r(q) = wq(q)*rateAt(L, sense, bq(q), k, as);  rf(q) = wq(q)*flipAt(L, sense, bq(q), k, as); end
+for q = find(bq > 0), r(q) = wq(q)*lambSlabRate(L, sense, bq(q), k, as);  rf(q) = wq(q)*lambSlabFlip(L, sense, bq(q), k, as); end
 t = abs(r) + rf;
 qc = find(rand*sum(t) <= cumsum(t), 1);  if isempty(qc), qc = find(bq > 0, 1); end
 isFlip = rand*t(qc) < rf(qc);
 sg = sign(r(qc));  if sg == 0, sg = 1; end
-H = [];  if ~isFlip, H = formAt(L, sense, bq(qc), k, as); end
+H = [];  if ~isFlip, H = lambSlabForm(L, sense, bq(qc), k, as); end
 end
 
 function b = qb(qc, bq)
@@ -392,32 +388,8 @@ function C = cumAbs(L, sense, b)
 if sense == 1, C = L.CinA(:, :, b); else, C = L.CoutA(:, :, b); end
 end
 
-function r = rateAt(L, sense, b, k, a)
-% signed local rate per unit path at (k, |z|), bilinear on the table nodes (clamped)
-if sense == 1, R = L.rin(:, :, b); else, R = L.rout(:, :, b); end
-az = abs(L.z);  k = min(max(k, L.k(1)), L.k(end));
-r = interp2(az, L.k, R, min(max(a, az(1)), az(end)), k, 'linear');
-r(isnan(r)) = 0;
-end
 
-function r = flipAt(L, sense, b, k, a)
-% rule-B' mirror-flip rate per unit path at (k, |z|) (in -> out for sense 1), bilinear, clamped
-r = 0;  if ~isfield(L, 'fin'), return, end
-if sense == 1, R = L.fin(:, :, b); else, R = L.fout(:, :, b); end
-az = abs(L.z);  k = min(max(k, L.k(1)), L.k(end));
-r = interp2(az, L.k, R, min(max(a, az(1)), az(end)), k, 'linear');
-r(isnan(r)) = 0;
-end
 
-function H = formAt(L, sense, b, k, a)
-% form at (k, |z|), bilinear in the table nodes (clamped), double precision
-if sense == 1, T = L.Hin; else, T = L.Hout; end
-az = abs(L.z);  a = min(max(a, az(1)), az(end));  k = min(max(k, L.k(1)), L.k(end));
-ik = min(find(L.k <= k, 1, 'last'), numel(L.k) - 1);  fk = (k - L.k(ik))/(L.k(ik+1) - L.k(ik));
-iz = min(find(az <= a, 1, 'last'), numel(az) - 1);    fz = (a - az(iz))/(az(iz+1) - az(iz));
-H = double((1 - fk)*(1 - fz)*T(:, :, ik, iz, b) + fk*(1 - fz)*T(:, :, ik+1, iz, b) + ...
-           (1 - fk)*fz*T(:, :, ik, iz+1, b) + fk*fz*T(:, :, ik+1, iz+1, b));
-end
 
 function [P, rem, cross] = tunnelling(M, P, rem, idx, k, bq, wq)
 % particles idx arriving at z = 0 (incoming): tunnelling scattering at depths of the other

@@ -7,7 +7,7 @@ function M = lambScatteringModel(M, hetLower, hetUpper, opts)
 %         (missing fields = 0). hetUpper is ignored for a free surface.
 %   dslab slab half-thickness d (default M.dsrc = 3 lambda_S): inside |z| < d the local slab
 %         transport (rule B) with the half-space scattering state (decision D1, confirmed by
-%         G4.6); outside, whole-space Born (lambBulkScatter). 0 = no slab (whole space).
+%         testLambXu2021); outside, whole-space Born (lambBulkScatter). 0 = no slab (whole space).
 %   zMirror optional specular walls [zTop zBottom] (zTop < 0 < zBottom), e.g. for closed-box
 %         equipartition tests; [] = open.
 %
@@ -47,7 +47,7 @@ for j = 1:numel(M.T.poles)
     L = I.lower;
     nuMin = min(real([L.verticalWavenumber(kp, w, 'P'), L.verticalWavenumber(kp, w, 'S')]));
     Zl = 20/nuMin;
-    [x, wx] = gl(96);
+    [x, wx] = lamb.quad.gaussLegendre(96);
     zz = Zl*(x + 1)/2;  ww = Zl*wx/2;  zz = zz.';  ww = ww.';
     if hasUp
         U = I.upper;  nus = real(U.verticalWavenumber(kp, w, 'P'));
@@ -72,7 +72,7 @@ end
 
 function T = iwRandom(M, j, zz, ww)
 % interface-wave tables for a random medium: nsig(z) = B(v, v) of the eigenstate v over the
-% components (nonlocal Gram, n = 1; its depth integral is the exact half-space rate, G5.3), and
+% components (nonlocal Gram, n = 1; its depth integral is the exact half-space rate, testLambRandomMedia/testExactHalfSpaceDepthIntegral), and
 % per node the component data of its scattering events (lambEmitLocal psd)
 kI = M.T.poles(j).k*M.omega/M.T.omega0;  nz = numel(zz);  nsig = zeros(1, nz);
 X = struct('Hc', {}, 's', {}, 'K', {}, 'H9', {});
@@ -111,8 +111,3 @@ for f = {'n', 'V', 'drho', 'dlam', 'dmu'}
 end
 end
 
-function [x, w] = gl(n)
-i = (1:n-1)';  b = i./sqrt(4*i.^2 - 1);
-[V, D] = eig(diag(b, 1) + diag(b, -1));
-[x, k] = sort(diag(D));  w = 2*V(1, k)'.^2;
-end

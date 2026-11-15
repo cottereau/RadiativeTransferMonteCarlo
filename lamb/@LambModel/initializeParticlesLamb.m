@@ -3,7 +3,7 @@ function P = initializeParticlesLamb(M, src, N, opts)
 %   P = initializeParticlesLamb(M, src, N)
 %   P = initializeParticlesLamb(M, src, N, 'xy', [x0 y0], 'ZetaBand', 0.8:0.02:1.2)
 %
-%   M    model from lambRTEModel;  src  lamb.PointSource (force or moment, depth src.zs,
+%   M    model from LambModel;  src  lamb.PointSource (force or moment, depth src.zs,
 %        z > 0 in the lower solid, z < 0 in the fluid);  N  number of particles.
 %   ZetaBand  optional relative spread of the source depth in wavelengths, i.e. of the
 %        frequency (zeta = k_beta1*z scales with omega): the particles are split into equal
@@ -184,7 +184,3 @@ for f = fieldnames(P).'
 end
 end
 
-function p = randPerp(d)
-p = cross(d, randn(size(d)), 2);
-p = p./vecnorm(p, 2, 2);
-end

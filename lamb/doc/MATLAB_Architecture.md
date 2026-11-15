@@ -438,8 +438,8 @@ function [t, u] = synthetics(iface, src, rcv, topts)
 
 ## 8. Implementation status (2026-09-24) — deviations from the plan above
 
-All of §2–§5 is implemented in `matlab/+lamb` and passes `tests/testLamb.m` (7/7) and
-`tests/test_rayleigh_energy_limit.m`. Deviations:
+All of §2–§5 is implemented in `matlab/+lamb` and passes `tests/testLambPackage.m` (7/7) and
+`tests/testRayleighEnergyLimit.m`. Deviations:
 
 | Planned | Implemented | Why |
 |---|---|---|
@@ -452,4 +452,4 @@ All of §2–§5 is implemented in `matlab/+lamb` and passes `tests/testLamb.m` 
 | `sourcePower(iface, src, poles, ω, opts)` | `sourcePower(iface, src, ω, W0, Wi, leaky, opts)` | reuses W0 and pole terms already computed |
 | `pattern` option | not implemented | not needed yet |
 
-Run (from the repository root): `runtests('tests/lambfk/testLamb.m'); run('tests/lambfk/test_rayleigh_energy_limit.m')`
+Run (from the repository root): `runtests('tests/lambfk/testLambPackage.m'); run('tests/lambfk/testRayleighEnergyLimit.m')`

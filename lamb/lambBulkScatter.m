@@ -14,7 +14,7 @@ function varargout = lambBulkScatter(varargin)
 %
 %   Equivalent source of a point heterogeneity (V, drho, dlam, dmu) in the unit plane wave
 %   u = e e^{i k d.x}:  F = omega^2 drho V e,  M = -V (dlam tr(eps) I + 2 dmu eps),
-%   eps = sym(i k d e'). Far field (the same formulas as testLambPhase3 G3.1, where they equal
+%   eps = sym(i k d e'). Far field (the same formulas as testLambScatteringStates/testWholeSpaceBorn, where they equal
 %   the Lamb whole-space tables to 1e-8):
 %       P : A = (g.F - i k_a g'M g)/(4 pi rho alpha^2),   dW/dOmega = rho alpha omega^2 |A|^2/2
 %       S : v = (I - g g')(F - i k_b M g)/(4 pi rho beta^2), dW/dOmega = rho beta omega^2 |v|^2/2
@@ -47,7 +47,7 @@ if isPSD(het)
     if med.isFluid, B.rate(2) = 0; B.pP(2) = 1; end
     return
 end
-[x, wx] = gaussLegendre(8);  ph = 2*pi*(0:15)/16;
+[x, wx] = lamb.quad.gaussLegendre(8);  ph = 2*pi*(0:15)/16;
 [CT, PH] = ndgrid(x, ph);  WT = repmat(wx, 1, 16)*(2*pi/16);
 g = [sqrt(1 - CT(:).^2).*cos(PH(:)), sqrt(1 - CT(:).^2).*sin(PH(:)), CT(:)];
 types = {'P'};  if ~med.isFluid, types{2} = 'S'; end
@@ -114,7 +114,7 @@ function P = scatterPSD(P, sel, med, het, Bk, w, ty, d, e)
 % random medium: outgoing type by Bk.pP, direction by rejection from sum_j |A_j(g)|^2 Shat(q)
 % (bound: sum_j bound_j x max Shat on [|k_in - k_out|, k_in + k_out]: Phi need not decrease,
 % e.g. the monodisperse law peaks at q Lc ~ 1.25), S polarisation by sum_j |e.v_j|^2
-L = covColumns(med, het);  n = numel(sel);  S3 = @(q) (2*pi)^3*het.a^3*het.Phi(het.a*q);
+L = lambCovColumns(med, het);  n = numel(sel);  S3 = @(q) (2*pi)^3*het.a^3*het.Phi(het.a*q);
 F = cell(1, 3);  Mm = F;
 for j = 1:3
     [F{j}, Mm{j}] = source(med, struct('V', 1, 'dlam', L(1, j), 'dmu', L(2, j), 'drho', L(3, j)), w, ty, d, e);
@@ -157,16 +157,10 @@ end
 P.dir(sel, :) = g;  P.perp(sel, :) = pp;  P.mode(sel) = 1 + ~outP;
 end
 
-function L = covColumns(med, het)
-% C = L L', C_cd = cv_c cv_d r_cd m_c m_d over (lambda, mu, rho)
-m = [med.lambda; med.mu; med.rho];  sd = het.cv(:).*m;
-r = het.corr;  C = (sd*sd.').*[1 r(1) r(2); r(1) 1 r(3); r(2) r(3) 1];
-[V, E] = eig((C + C.')/2);  L = V*sqrt(max(E, 0));
-end
 
 function D = dsigma(med, het, w, a, b, ct)
 % phi- and polarisation-averaged dsigma/dOmega per unit volume (random medium), incident along z
-L = covColumns(med, het);                                          % C = L L'
+L = lambCovColumns(med, het);                                          % C = L L'
 d = [0 0 1];  e = d;  if a == 'S', e = [1 0 0]; end               % phi average = pol. average
 ph = 2*pi*(0:15)/16;                                               % exact: degree <= 4 in phi
 I = 0.5*med.rho*speed(med, a)*w^2;  ka = w/speed(med, a);  kb = w/speed(med, b);
@@ -218,8 +212,3 @@ function c = speed(med, ty)
 if ty == 'P', c = med.alpha; else, c = med.beta; end
 end
 
-function [x, w] = gaussLegendre(n)
-i = (1:n-1)';  b = i./sqrt(4*i.^2 - 1);
-[V, D] = eig(diag(b, 1) + diag(b, -1));
-[x, k] = sort(diag(D));  w = 2*V(1, k)'.^2;
-end

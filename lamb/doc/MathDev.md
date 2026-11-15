@@ -88,11 +88,11 @@ body waves (P/S reflected/transmitted, fluid P) and interface waves (Rayleigh/Sc
   integral → energy balance closes at 1e-16 while the partition is wrong (IW 0 %). Balance check
   alone cannot detect missing poles; always also check against a known limit.
 - Gotcha: cylindrical DWN trapezoid needs the k=0 Euler–Maclaurin correction (+Δk²/12·u₀(0)).
-- `test_rayleigh_energy_limit.m`: ρ_f = α_f = 1e-6 → trapped 67.36 %, P 6.88 %, S 25.75 % ✓.
+- `testRayleighEnergyLimit.m`: ρ_f = α_f = 1e-6 → trapped 67.36 %, P 6.88 %, S 25.75 % ✓.
 - 2026-09-24: Zoeppritz validation DONE.
   (a) plane wave: lamb.energy.rtCoefficients == MaterialClass.ZoeppritzSolid for P, SV, SH incidence,
       0.5–89.5° (incl. post-critical), max diff ~1e-14 (shale/sandstone 2500/1100/2200 | 3000/1700/2300).
-  (b) full waveform `tests/test_zoeppritz_point_source.m`: explosion at H = 100 λ, θ = 30°, Ricker 25 Hz,
+  (b) full waveform `tests/testZoeppritzPointSource.m`: explosion at H = 100 λ, θ = 30°, Ricker 25 Hz,
       receivers on specular rays, windowed ρc∫|v|²dt, exact plane-interface ray-tube spreading
       X|dX/di|cos(i_out)/(R² sin i). Rpp 0.1246 / Rps 1.6041 / Tpp 94.765 / Tps 3.506 % vs Zoeppritz:
       all within 0.01 % relative; tolerance set to 0.5 %. Runtime ~80 s.

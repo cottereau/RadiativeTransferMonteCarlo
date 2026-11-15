@@ -2,7 +2,7 @@ function P = propagateParticleCylinder(M, P, dt)
 %PROPAGATEPARTICLECYLINDER  Lamb-model particles in a solid cylinder with three free faces.
 %   P = propagateParticleCylinder(M, P, dt)
 %
-%   M  lambRTEModel of a free surface (+ lambScatteringModel), with
+%   M  LambModel of a free surface (+ lambScatteringModel), with
 %      M.geom = struct('R', R, 'h', h): solid 0 <= z <= h (z = depth below the top face), r <= R;
 %      M.edge = lambEdgeTable(vp/vs) (90 degree edges r = R at z = 0 and z = h).
 %   P  particles of initializeParticlesLamb (global frame = the top face's frame) plus P.face
@@ -334,16 +334,6 @@ E = V.E;
 P = takeRows(P, V.gid);  P.E = E;  P.N0 = V.N0;
 end
 
-% ------------------------------------------------------------------------------------------
-function Q = takeRows(P, rows)
-Q = P;  n0 = P.N;
-for f = fieldnames(P).'
-    F = P.(f{1});
-    if any(strcmp(f{1}, {'N', 'N0', 'edgeLog', 'capLog', 'emLog'})) || size(F, 1) ~= n0, continue, end
-    Q.(f{1}) = F(rows, :);
-end
-Q.N = numel(rows);
-end
 
 function P = putRows(P, k, Q)
 % rows 1..numel(k) of Q replace rows k of P; further rows of Q are appended
@@ -371,7 +361,3 @@ end
 P.N = size(P.x, 1);
 end
 
-function p = randPerp(d)
-p = cross(d, randn(size(d)), 2);
-p = p./vecnorm(p, 2, 2);
-end

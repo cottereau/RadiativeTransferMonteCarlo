@@ -21,8 +21,8 @@ function [k, w, cells] = windowNodes(breaks, n, peaks)
 %            share of the quadrature mass (lamb.quad.cellSample).
 if nargin < 3 || isempty(peaks), peaks = zeros(0, 2); end
 breaks = unique(breaks(:)).';
-[t, wt] = gaussLegendre(n, 0, pi/2);
-[x, wx] = gaussLegendre(n, -1, 1);
+[t, wt] = lamb.quad.gaussLegendre(n, 0, pi/2);
+[x, wx] = lamb.quad.gaussLegendre(n, -1, 1);
 k = [];  w = [];  cells = zeros(0, 5);
 eT = [0; cumsum(wt)];  eX = [-1; -1 + cumsum(wx)];            % cumulative-weight edges
 for s = 1:numel(breaks) - 1
@@ -55,13 +55,3 @@ for s = 1:numel(breaks) - 1
 end
 end
 
-function [x, w] = gaussLegendre(n, a, b)
-% Golub-Welsch nodes and weights on [a, b].
-i = (1:n-1)';
-beta = i./sqrt(4*i.^2 - 1);
-[V, D] = eig(diag(beta, 1) + diag(beta, -1));
-[x, idx] = sort(diag(D));
-w = 2*V(1, idx)'.^2;
-x = (b - a)/2*x + (a + b)/2;
-w = (b - a)/2*w;
-end

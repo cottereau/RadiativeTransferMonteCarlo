@@ -4,7 +4,7 @@ function loc = lambLocalTables(M, opts)
 %   loc = lambLocalTables(M, 'Preset', 'fine')            % 'coarse' | 'standard' (default) | 'fine'
 %   loc = lambLocalTables(M, 'NkSeg', 40, 'Nz', 128)      % explicit resolution (overrides the preset)
 %   Resolution presets (NkSeg / Nz), measured off the nodes against lambLocalForms
-%   (test_lamb_G61_tables, 2026-10-06; criteria: local rate within 1 % of its peak, layer-integrated
+%   (lambSlabTablesAccuracy; criteria: local rate within 1 % of its peak, layer-integrated
 %   scattered power per channel within 0.5 %):
 %     'coarse'    40 / 128   rate 2.5-4.8 %, layer 1.6-3.8 % (worst near grazing / critical angles)
 %     'standard'  80 / 256   rate 0.9-2.3 %, layer 1.1-1.7 % (0.1-0.3 % away from grazing/critical)
@@ -38,7 +38,7 @@ function loc = lambLocalTables(M, opts)
 %   nt+1..2nt outgoing of type q;  .Hcin .Hcout (2nt x 2nt x Nk x Nz x nt), .Hctun, .G (Gram,
 %   2nt x 2nt x Nk x Nz), .sref (9 x 2nt x 3 x Nk, sources at z = .zref), .K (2nt x Nk, s ~
 %   e^{i K z}), .het.
-%   Checks printed by the caller (see testLambPhase4 G4.8/G4.9): interpolation vs direct forms.
+%   Checks printed by the caller (see testLambSlabTransport/testLocalRuleStationarity): interpolation vs direct forms.
 arguments
     M LambModel
     opts.Preset char {mustBeMember(opts.Preset, {'coarse', 'standard', 'fine'})} = 'standard'

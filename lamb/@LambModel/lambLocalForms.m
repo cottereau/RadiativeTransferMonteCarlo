@@ -26,7 +26,7 @@ function F = lambLocalForms(M, m, k, z, Qt, rule)
 %   The emission pattern of a form H in the direction with 9-vector amplitude row a is a H a'.
 %   F.prop(b), F.cos(b) (medium m), F.propO(a), F.cosO(a) (other medium), F.types, F.typesO.
 %
-%   See also LAMBSTATIONARITY (gate G4.8, which uses these forms), LAMBLOCALTABLES.
+%   See also LAMBSTATIONARITY (which uses these forms), LAMBLOCALTABLES.
 if nargin < 5 || isempty(Qt), Qt = lambPowerForm(M, z); end
 if nargin < 6, rule = 'flip'; end
 I = M.iface;  w = M.omega;

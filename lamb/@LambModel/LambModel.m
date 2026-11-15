@@ -20,7 +20,7 @@ classdef LambModel
 %     lambCancel, lambEmitLocal, lambLocalForms, lambLocalTables, lambPowerForm,
 %     lambRandomGram, lambRandomForms, lambStationarity   (local slab / random-medium kernels)
 %
-%   See also LAMBRTEMODEL, LAMB.INTERFACE.
+%   See also LAMBMODEL, LAMB.INTERFACE.
 
     properties
         % --- built by the constructor ---

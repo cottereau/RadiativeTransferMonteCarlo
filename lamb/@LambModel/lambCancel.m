@@ -18,8 +18,8 @@ function P = lambCancel(M, P, opts)
 %   population is brought back to Target (default: the count at the first call): down by Russian
 %   roulette when above 1.2 Target (|E| < w0 survives with probability |E|/w0 at energy +-w0),
 %   up by splitting the largest-|E| particles in two (dead rows are removed).
-%   Defaults resolve what gate G4.8 balances (12 theta bins, lambda/2 windows) and ignore
-%   azimuth and horizontal position (horizontally invariant, isotropic problems such as G4.4).
+%   Defaults resolve what testLambSlabTransport/testLocalRuleStationarity balances (12 theta bins, lambda/2 windows) and ignore
+%   azimuth and horizontal position (horizontally invariant, isotropic problems such as testLambEquipartitionBox).
 arguments
     M LambModel
     P struct
@@ -73,7 +73,7 @@ for c = mixed.'
 end
 rows = [a(keepRows); a(newSrc)];
 Ekeep = [E(keepRows); newE];
-P = takeRows(P, rows);
+P = takeRows(P, rows);  P.alive = true(P.N, 1);
 P.E = Ekeep;
 % --- population control: split the largest |E| back to the target count ---------------------
 short = round(opts.Target) - P.N;
@@ -85,26 +85,15 @@ if P.N > 1.2*opts.Target                                           % Russian rou
     end
     w0 = hi;  keep = rand(P.N, 1) < min(1, a/w0);
     sm = keep & a < w0;  P.E(sm) = sign(P.E(sm))*w0;               % survivors keep E in expectation
-    P = takeRows(P, find(keep));
+    P = takeRows(P, find(keep));  P.alive = true(P.N, 1);
 end
 short = round(opts.Target) - P.N;
 while short > 0 && P.N > 0                                         % rounds: each row split once
     [~, o] = sort(abs(P.E), 'descend');
     sp = o(1:min(short, P.N));
     P.E(sp) = P.E(sp)/2;
-    P = takeRows(P, [(1:P.N).'; sp(:)]);
+    P = takeRows(P, [(1:P.N).'; sp(:)]);  P.alive = true(P.N, 1);
     short = round(opts.Target) - P.N;
 end
 end
 
-function P = takeRows(P, rows)
-% keep / duplicate the given rows of every per-particle field
-n0 = P.N;
-for f = fieldnames(P).'
-    F = P.(f{1});
-    if strcmp(f{1}, 'N') || strcmp(f{1}, 'N0') || size(F, 1) ~= n0, continue, end
-    P.(f{1}) = F(rows, :);
-end
-P.N = numel(rows);
-P.alive = true(P.N, 1);
-end

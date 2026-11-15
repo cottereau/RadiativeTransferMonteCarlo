@@ -1,5 +1,5 @@
 function out = lambStationarity(M, z, opts)
-%LAMBSTATIONARITY  Stationarity of equipartition under the local slab rule (gate G4.8).
+%LAMBSTATIONARITY  Stationarity of equipartition under the local slab rule (testLambSlabTransport/testLocalRuleStationarity).
 %   out = lambStationarity(M, z)
 %   out = lambStationarity(M, z, 'NBin', 12, 'NTheta', 40, 'NGLBin', 16)
 %

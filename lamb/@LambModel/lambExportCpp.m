@@ -1,6 +1,6 @@
 function lambExportCpp(M, file, P)
 %LAMBEXPORTCPP  Write a free-surface Lamb model (and optionally particles) to HDF5 for the C++ engine.
-%   lambExportCpp(M, file)        M from lambRTEModel (+ lambScatteringModel, + .geom, .edge)
+%   lambExportCpp(M, file)        M from LambModel (+ lambScatteringModel, + .geom, .edge)
 %   lambExportCpp(M, file, P)     also the particles P (initializeParticlesLamb), group /P
 %
 %   Layout: MATLAB column-major

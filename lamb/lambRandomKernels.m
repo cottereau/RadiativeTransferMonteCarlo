@@ -17,10 +17,10 @@ function K = lambRandomKernels(T, inc, p, omega, z, het, opts)
 %       (2 pi)^3 a^3 Phi(a |q|),  |q|^2 = |k x - kappa e_phi|^2 + q_z^2,
 %       q_z = (K_alpha + conj(K_beta))/2              (complex for evanescent terms; 'full')
 %   or q_z = Re(...) ('real': the evanescent decay rates dropped, the interfaceFormFactors
-%   approximation, q = k_b n - k_I x with a horizontal guided wavevector; gate G5.3). The pair form
+%   approximation, q = k_b n - k_I x with a horizontal guided wavevector; testLambRandomMedia/testExactHalfSpaceDepthIntegral). The pair form
 %   assumes the correlation length is short against the distance to the interface (both points
 %   of the correlation in the medium of z). As a -> 0 it is the point scatterer with
-%   n V^2 dm_c dm_d = (2 pi)^3 a^3 Phi(0) C_cd (gate G5.1).
+%   n V^2 dm_c dm_d = (2 pi)^3 a^3 Phi(0) C_cd (testLambRandomMedia/testSmallCorrelationLengthIsPointScatterer).
 %
 %   'Depth','integrated': rates integrated over the whole medium of z (z only picks the side;
 %   every term must decay away from the interface, i.e. an interface wave in or out; channels
@@ -28,7 +28,7 @@ function K = lambRandomKernels(T, inc, p, omega, z, het, opts)
 %   X_alpha = X_alpha(0) e^{i K_alpha z} on the half line, the double depth integral is
 %       (1/2 pi) int dq_z Shat(q) / ((q_z - K_alpha)(q_z - conj K_beta))     ('Qz','exact')
 %   (real q_z axis, no full-line assumption); 'full' / 'real' give the local form integrated in
-%   closed form, Shat(q_mid) i/(K_alpha - conj K_beta). Gate G5.3.
+%   closed form, Shat(q_mid) i/(K_alpha - conj K_beta) (testLambRandomMedia/testExactHalfSpaceDepthIntegral).
 %
 %   'Qz','nonlocal' (per depth; het.law 'gaussian' | 'exp'): the pair weight is
 %   (1/2)[g(K_alpha, y) + conj g(K_beta, y)], g the one-sided depth correlation cut at the
@@ -159,7 +159,7 @@ function [s, Kn, k] = components(I, inc, p, w, z, het)
 % three covariance columns (9 x nc x 3) and vertical wavenumbers Kn (s_n ~ e^{i Kn z})
 cells = lambMediumCells(I);  m = 1 + (z < 0);  sm = 3 - 2*m;       % +1 lower, -1 upper
 med = I.lower;  if m == 2, med = I.upper; end
-L = covColumns(med, het);
+L = lambCovColumns(med, het);
 St = lamb.rte.scatteringState(I, inc, p, w, z);  k = St.k;  pk = k/w;
 fld = @(X) [X.u(:); X.eps(:)];
 Cm = cells(m);  nq = numel(Cm.types);
@@ -190,9 +190,3 @@ for n = 1:numel(parts)
 end
 end
 
-function L = covColumns(med, het)
-% C = L L', C_cd = cv_c cv_d r_cd m_c m_d over (lambda, mu, rho)
-m = [med.lambda; med.mu; med.rho];  sd = het.cv(:).*m;  r = het.corr;
-C = (sd*sd.').*[1 r(1) r(2); r(1) 1 r(3); r(2) r(3) 1];
-[V, E] = eig((C + C.')/2);  L = V*sqrt(max(E, 0));
-end

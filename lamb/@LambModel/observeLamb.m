@@ -6,7 +6,7 @@ function E = observeLamb(M, P)
 %   same fields in % of .total). An S particle is split between SV and SH by aSV^2 and aSH^2 of
 %   its polarisation with respect to the interface normal (lambConventionMap).
 %
-%   See also LAMBRTEMODEL, INITIALIZEPARTICLESLAMB, PROPAGATEPARTICLELAMB.
+%   See also LAMBMODEL, INITIALIZEPARTICLESLAMB, PROPAGATEPARTICLELAMB.
 a = P.alive;
 L = lambConventionMap(P.dir, P.perp, [0 0 1]);
 for ch = M.chan

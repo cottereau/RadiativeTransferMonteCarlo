@@ -36,7 +36,7 @@ end
 I = M.iface;  w = M.omega;  p = k/w;
 cells = lambMediumCells(I);  m = 1 + (z < 0);  sm = 3 - 2*m;  Cm = cells(m);  nq = numel(Cm.types);
 med = I.lower;  if m == 2, med = I.upper; end
-L = covColumns(med, het);
+L = lambCovColumns(med, het);
 fld = @(X) [X.u(:); X.eps(:)];
 % --- components: sources (9 x nu x 3 covariance columns), K, fields -------------------------
 Gr.types = Cm.types;  Gr.prop = k < w./Cm.c*(1 - 1e-12);
@@ -169,9 +169,3 @@ na = size(Q, 1);  npc = na/nu;
 S = reshape(sum(sum(reshape(Q, nu, npc, nu, npc), 2), 4), nu, nu);
 end
 
-function L = covColumns(med, het)
-% C = L L', C_cd = cv_c cv_d r_cd m_c m_d over (lambda, mu, rho)
-m = [med.lambda; med.mu; med.rho];  sd = het.cv(:).*m;  r = het.corr;
-C = (sd*sd.').*[1 r(1) r(2); r(1) 1 r(3); r(2) r(3) 1];
-[V, E] = eig((C + C.')/2);  L = V*sqrt(max(E, 0));
-end
